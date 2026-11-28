@@ -59,8 +59,8 @@ export class Level {
     this.removedAt = {};
     this.rush = this.mode === 'rush' ? { timer: 100, patients: 0, total: 0 } : null;
     this.ph.setGravity(this.modifiers.lowGravity ? -16 : -38);
-    this.room.lampIntensity = this.modifiers.night ? 1.6 : 3.4;
-    this.room.hemi.intensity = this.modifiers.night ? 0.45 : 1.15;
+    this.room.lampIntensity = this.modifiers.night ? 1.3 : 2.5;
+    this.room.hemi.intensity = this.modifiers.night ? 0.2 : 0.5;
     this.renderer.post.uniforms.night.value = this.modifiers.night ? 1 : 0;
     this.renderer.fx.desat = 0;
     this.cam.setPreset(CAMS[def.camera || 'torso']);
@@ -204,6 +204,7 @@ export class Level {
       if (!e.grabbable || e.held || e.dead || e.binned) continue;
       if (e.body.type !== CANNON.Body.DYNAMIC && !e.pinned) continue;
       if (e.snapping) continue;
+      if (e.pinned && this.patient && this.lidCovering(e.worldPos())) continue;
       const d = e.worldPos().distanceTo(palm) - e.radius;
       if (d < bd) { bd = d; best = { ent: e }; }
     }
@@ -301,14 +302,14 @@ export class Level {
     const heartOut = () => this.patient.slots.heart.empty || this.patient.slots.heart.occupant.cond === 'new';
     const newIn = () => !this.patient.slots.heart.empty && this.patient.slots.heart.occupant.cond === 'new';
     const steps = [
-      { id: 'move', text: 'Move the MOUSE to move your hand', icon: 'mouse', check: () => Input.travel - this.tutorial.travel0 > 1.6 || !!this.hand.held },
-      { id: 'scalpel', text: 'HOLD LEFT CLICK on the SCALPEL to pick it up', icon: 'lmb', target: () => this.findTool('scalpel'), check: () => (this.hand.heldTool && this.hand.heldTool.type === 'scalpel') || lidOpen() },
-      { id: 'cut', text: 'Hold RIGHT CLICK (or SHIFT) to press down, then trace the dotted line', icon: 'rmb', target: () => { const l = this.patient.lids.chest; if (!l || l.state !== 'closed') return null; const pt = l.points.find((p) => !p.done); return pt ? { worldPos: () => pt.pos } : this.lidCenter(l); }, check: lidOpen, progress: () => { const l = this.patient.lids.chest; return l ? 1 - l.remaining / l.points.length : 1; } },
-      { id: 'flap', text: 'Let go of the scalpel, grab the skin flap & toss it aside', icon: 'lmb', target: () => this.patient.lids.chest && this.patient.lids.chest.entity, check: (T) => { const e = this.patient.lids.chest && this.patient.lids.chest.entity; if (heartOut() || T.stepT > 25) return true; if (!e) return false; const p = e.worldPos(); return e.binned || e.dead || Math.abs(p.x + 1.45) > 3.2 || Math.abs(p.z) > 2.8 || p.y > 4.5; } },
-      { id: 'yank', text: 'Grab the sick heart and YANK it out!', icon: 'lmb', target: () => this.patient.slots.heart.occupant, check: heartOut },
-      { id: 'bin', text: 'Throw the old heart into the BIN', icon: 'throw', target: () => ({ worldPos: () => new THREE.Vector3(LAYOUT.bin.x, LAYOUT.bin.rim + 0.5, LAYOUT.bin.z) }), check: (T) => this.stats.organsBinned > 0 || T.stepT > 22 || newIn() || (this.hand.held && this.hand.held.cond === 'new') },
-      { id: 'new', text: 'Grab the shiny NEW heart from the cooler', icon: 'lmb', target: () => this.entities.find((e) => e.kind === 'organ' && e.cond === 'new' && !e.connected), check: () => (this.hand.held && this.hand.held.kind === 'organ' && this.hand.held.cond === 'new') || newIn() },
-      { id: 'place', text: 'Drop it into the empty chest!', icon: 'rmb', target: () => ({ worldPos: () => this.patient.slots.heart.pos }), check: newIn },
+      { id: 'move', text: 'Move the MOUSE to move your hand', ttext: 'DRAG your finger anywhere to move the hand', icon: 'mouse', check: () => Input.travel - this.tutorial.travel0 > 1.6 || !!this.hand.held },
+      { id: 'scalpel', text: 'HOLD LEFT CLICK on the SCALPEL to pick it up', ttext: 'Move over the SCALPEL and HOLD the GRAB button', icon: 'lmb', target: () => this.findTool('scalpel'), check: () => (this.hand.heldTool && this.hand.heldTool.type === 'scalpel') || lidOpen() },
+      { id: 'cut', text: 'Hold RIGHT CLICK (or SHIFT) to press down, then trace the dotted line', ttext: 'Keep GRAB, hold PRESS and drag along the dotted line', icon: 'rmb', target: () => { const l = this.patient.lids.chest; if (!l || l.state !== 'closed') return null; const pt = l.points.find((p) => !p.done); return pt ? { worldPos: () => pt.pos } : this.lidCenter(l); }, check: lidOpen, progress: () => { const l = this.patient.lids.chest; return l ? 1 - l.remaining / l.points.length : 1; } },
+      { id: 'flap', text: 'Let go of the scalpel, grab the skin flap & toss it aside', ttext: 'Let go of GRAB, then GRAB the skin flap & toss it aside', icon: 'lmb', target: () => this.patient.lids.chest && this.patient.lids.chest.entity, check: (T) => { const e = this.patient.lids.chest && this.patient.lids.chest.entity; if (heartOut() || T.stepT > 25) return true; if (!e) return false; const p = e.worldPos(); return e.binned || e.dead || Math.abs(p.x + 1.45) > 3.2 || Math.abs(p.z) > 2.8 || p.y > 4.5; } },
+      { id: 'yank', text: 'Grab the sick heart and YANK it out!', ttext: 'GRAB the sick heart and drag hard to YANK it out!', icon: 'lmb', target: () => this.patient.slots.heart.occupant, check: heartOut },
+      { id: 'bin', text: 'Throw the old heart into the BIN', ttext: 'Drag fast toward the BIN and let go of GRAB', icon: 'throw', target: () => ({ worldPos: () => new THREE.Vector3(LAYOUT.bin.x, LAYOUT.bin.rim + 0.5, LAYOUT.bin.z) }), check: (T) => this.stats.organsBinned > 0 || T.stepT > 22 || newIn() || (this.hand.held && this.hand.held.cond === 'new') },
+      { id: 'new', text: 'Grab the shiny NEW heart from the cooler', ttext: 'GRAB the shiny NEW heart from the cooler', icon: 'lmb', target: () => this.entities.find((e) => e.kind === 'organ' && e.cond === 'new' && !e.connected), check: () => (this.hand.held && this.hand.held.kind === 'organ' && this.hand.held.cond === 'new') || newIn() },
+      { id: 'place', text: 'Drop it into the empty chest!', ttext: 'Hold PRESS to lower it into the chest, then let go', icon: 'rmb', target: () => ({ worldPos: () => this.patient.slots.heart.pos }), check: newIn },
     ];
     return { steps, i: 0, kind, stepT: 0, travel0: Input.travel };
   }
@@ -637,7 +638,7 @@ export class Level {
       B.t -= dt;
       this.room.spot.intensity = 0.08; this.room.hemi.intensity = 0.12;
       this.room.redLight.intensity = 2.5 + Math.sin(this.time * 6) * 2.5;
-      if (B.t <= 0) { delete this.activeComp.blackout; this.room.redLight.intensity = 0; this.room.lampIntensity = this.modifiers.night ? 1.6 : 3.4; this.room.hemi.intensity = this.modifiers.night ? 0.45 : 1.15; Audio.play('clank', { pitch: 0.4 }); this.game.ui && this.game.ui.alert('POWER RESTORED', 'good'); }
+      if (B.t <= 0) { delete this.activeComp.blackout; this.room.redLight.intensity = 0; this.room.lampIntensity = this.modifiers.night ? 1.3 : 2.5; this.room.hemi.intensity = this.modifiers.night ? 0.2 : 0.5; Audio.play('clank', { pitch: 0.4 }); this.game.ui && this.game.ui.alert('POWER RESTORED', 'good'); }
     }
   }
   startComplication(c) {

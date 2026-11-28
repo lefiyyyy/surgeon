@@ -342,17 +342,39 @@ export class Patient {
     this.group.add(torso);
     this.torso = torso;
     // liners (cavity interiors)
-    for (const [name, sh] of [['chest', holeChest], ['belly', holeBelly]]) {
+    const fatMat = toon(this.kind === 'robot' ? 0x59616b : this.kind === 'alien' ? 0xb6d36a : 0xf2cf6b, { side: THREE.BackSide, rough: 0.5, wet: this.kind !== 'robot', rim: 0 });
+    const poolMat = toon(this.colors.blood, { rough: 0.08, wet: true, transparent: true, opacity: 0.9, rim: 0 });
+    this.pools = {};
+    for (const [name] of [['chest', holeChest], ['belly', holeBelly]]) {
+      // inset by the torso bevel so the flesh lining (not the skin edge) forms the cavity walls
+      const Rr = REGIONS[name];
+      const sh = roundedRectShape(Rr.x0 + 0.16, Rr.x1 - 0.16, Rr.z0 + 0.16, Rr.z1 - 0.16, 0.36);
       const lg = extrudeY(sh, TOP - FLOOR - 0.02);
       const liner = mesh(lg, this.fleshMat, { cast: false });
       liner.position.y = FLOOR;
-      liner.scale.set(0.995, 1, 0.995);
       this.group.add(liner);
+      // subcutaneous fat layer just under the skin edge
+      const fat = mesh(extrudeY(sh, 0.24), [new THREE.MeshBasicMaterial({ visible: false }), fatMat], { cast: false });
+      fat.position.y = TOP - 0.3; this.group.add(fat);
+      // pooled blood that rises as the patient bleeds out
+      const pool = mesh(new THREE.ShapeGeometry(sh, 8).rotateX(-Math.PI / 2), poolMat, { cast: false, receive: false });
+      pool.position.y = FLOOR + 0.03; pool.visible = false; pool.renderOrder = 1;
+      this.group.add(pool); this.pools[name] = pool;
+      if (this.kind !== 'robot') {
+        // spine running along the cavity floor
+        const R = REGIONS[name];
+        for (let x = R.x0 + 0.25; x < R.x1 - 0.1; x += 0.42) {
+          const v = mesh(new RoundedBoxGeometry(0.3, 0.16, 0.42, 2, 0.06), toon(0xf1dcc0, { rough: 0.45, wet: true }), { cast: false });
+          v.position.set(x, FLOOR + 0.06, 0); this.group.add(v);
+        }
+      }
       if (name === 'belly' && this.kind !== 'robot') {
-        // decorative intestines coil
-        const coil = mesh(blob((v) => { v.multiply(new THREE.Vector3(0.6, 0.35, 0.75)); v.y += Math.sin(v.x * 9) * 0.05 + Math.sin(v.z * 8) * 0.05; return v; }, { color: this.kind === 'alien' ? 0x7a5fb8 : 0xe98a8a, mottle: 0.3 }), vmat({ spec: 0.4 }));
-        coil.position.set(1.9, 0.9, 0); this.group.add(coil);
-        const cb = this.addStatic(0.45, 0.22, 0.55, 1.9, 0.9, 0); void cb;
+        // coiled small intestine (tube along a winding path)
+        const pts = [];
+        for (let i = 0; i <= 46; i++) { const a = i * 0.62; const r = 0.22 + (i % 9) * 0.045; pts.push(new THREE.Vector3(1.9 + Math.cos(a) * r * 1.2, 0.86 + Math.sin(i * 0.9) * 0.08, Math.sin(a) * r * 1.5)); }
+        const gut = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 220, 0.12, 8), toon(this.kind === 'alien' ? 0x8d6fd0 : 0xe8949a, { rough: 0.38, wet: true }));
+        this.group.add(gut);
+        this.addStatic(0.55, 0.22, 0.7, 1.9, 0.9, 0);
       }
     }
     // physics: torso solid parts
@@ -366,26 +388,9 @@ export class Patient {
 
     // ---- head ----
     this.buildHead();
-    // ---- arms ----
-    for (const s of [-1, 1]) {
-      const arm = mesh(new THREE.CapsuleGeometry(0.48, 4.6, 6, 12), this.skinMat);
-      arm.rotation.z = Math.PI / 2; arm.position.set(-0.2, 0.62, s * 2.85); this.group.add(arm);
-      const handM = mesh(new THREE.SphereGeometry(0.55, 14, 10), this.skinMat); handM.scale.set(1.2, 0.6, 0.9); handM.position.set(2.8, 0.45, s * 2.9); this.group.add(handM);
-      if (this.kind !== 'robot') {
-        const sleeve = mesh(new THREE.CylinderGeometry(0.58, 0.58, 1.2, 12), toon(0x9fd8ea, { map: texFromCanvas(stripeTexture('#a6dcef', '#93cde0', 8)) })); sleeve.rotation.z = Math.PI / 2; sleeve.position.set(-2.4, 0.7, s * 2.85); this.group.add(sleeve);
-      }
-      const ab = this.addStatic(2.9, 0.5, 0.5, -0.2, 0.62, s * 2.85); void ab;
-    }
-    // ---- legs under a sheet + feet ----
-    const sheetTex = texFromCanvas(stripeTexture(...(this.level.room.theme.sheet || ['#3e8f7f', '#357b6e']), 12), { repeat: [1, 1] });
-    const sheet = mesh(new RoundedBoxGeometry(5.6, 1.6, 4.9, 3, 0.5), toon(0xffffff, { map: sheetTex, rim: 0.25 }));
-    sheet.position.set(5.85, 0.8, 0); this.group.add(sheet);
-    const fold = mesh(new RoundedBoxGeometry(0.8, 1.75, 5.0, 2, 0.35), toon(0xf6efe1)); fold.position.set(3.25, 0.85, 0); this.group.add(fold);
+    // ---- arms / legs: colliders only, the surgical drape covers them ----
+    for (const sd of [-1, 1]) this.addStatic(2.9, 0.5, 0.5, -0.2, 0.62, sd * 2.85);
     this.addStatic(2.8, 0.8, 2.45, 5.85, 0.8, 0);
-    for (const s of [-1, 1]) {
-      const foot = mesh(new THREE.SphereGeometry(0.5, 12, 10), this.skinMat); foot.scale.set(0.7, 1.2, 0.8); foot.position.set(8.75, 1.15, s * 0.95); this.group.add(foot);
-      if (this.kind === 'human') for (let t = 0; t < 5; t++) { const toe = mesh(new THREE.SphereGeometry(0.12 - t * 0.012, 8, 6), this.skinMat); toe.position.set(8.85, 1.7 - Math.abs(t - 2) * 0.03, s * 0.95 + (t - 2) * 0.17 * s); this.group.add(toe); }
-    }
 
     // ---- lids ----
     const L = d.lids || [];
@@ -396,6 +401,12 @@ export class Patient {
       if (!L.includes('chest') && !L.includes('plate')) seal.add(this.kind === 'robot' ? 'plate' : 'chest');
     }
     for (const id of seal) if (!this.lids[id]) this.buildLid(id, true);
+    // ---- surgical drape with operating windows ----
+    const win = [];
+    const open = (id) => this.lids[id] && !this.lids[id].sealed;
+    if (d.open || open('chest') || open('plate')) win.push(REGIONS.chest);
+    if (d.open || open('belly')) win.push(REGIONS.belly);
+    this.buildDrape(win);
     // ---- ribs ----
     if (d.ribs) {
       const boneMat = toon(this.kind === 'robot' ? 0x8d99a6 : this.kind === 'alien' ? 0xd8f0a0 : 0xfff3dc, { spec: 0.35, rim: 0.4 });
@@ -505,6 +516,23 @@ export class Patient {
         const bl = mesh(new THREE.SphereGeometry(0.15, 10, 8), toon(0xffcc4d, { glow: 0.6 })); bl.position.set(-1.6, 1.6, s * 0.72); hairParent.add(bl);
       }
     }
+    // anesthesia mask + corrugated hose to the machine
+    if (!this.def.eyeOp) {
+      const maskM = toon(0x9fe0c8, { transparent: true, opacity: 0.6, rough: 0.15, depthWrite: false });
+      const mask = mesh(new THREE.SphereGeometry(0.42, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), maskM, { cast: false });
+      mask.position.set(1.0, 0.86, 0); mask.lookAt(new THREE.Vector3(2.0, 1.75, 0).add(head.position)); mask.rotateX(Math.PI / 2);
+      mask.scale.set(1, 0.75, 1); face.add(mask);
+      const port = this.level.room.anesthesiaPort;
+      if (port) {
+        const start = new THREE.Vector3(1.25, 1.15, 0).add(head.position);
+        const curve = new THREE.CatmullRomCurve3([start, start.clone().add(new THREE.Vector3(0.2, 0.9, -0.6)), new THREE.Vector3(-7.5, 2.4, -3.2), port]);
+        const hc2 = document.createElement('canvas'); hc2.width = 64; hc2.height = 8; const hx = hc2.getContext('2d');
+        for (let i = 0; i < 64; i += 4) { hx.fillStyle = i % 8 ? '#5a90b0' : '#8fc0d8'; hx.fillRect(i, 0, 4, 8); }
+        const hoseTex = texFromCanvas(hc2, { repeat: [60, 1] });
+        const hose = mesh(new THREE.TubeGeometry(curve, 80, 0.16, 10), toon(0xffffff, { map: hoseTex, rough: 0.35 }));
+        this.group.add(hose);
+      }
+    }
     // hair
     const hc = this.traits.hairColor ?? 0x3a2418;
     const hairMat = toon(hc, { rim: 0.4 });
@@ -538,7 +566,7 @@ export class Patient {
       const g = extrudeY(sh, thick, { bevel: 0.06 });
       const cx = (R.x0 + R.x1) / 2;
       g.translate(-cx, 0, 0);
-      const mat = id === 'plate' ? toon(0x8d99a6, { spec: 0.9, specPow: 15, map: texFromCanvas(brushedTexture(256, '#8d99a6'), { repeat: [0.4, 0.4] }) }) : this.skinMat;
+      const mat = id === 'plate' ? toon(0x8d99a6, { metal: 0.85, rough: 0.35, map: texFromCanvas(brushedTexture(256, '#8d99a6'), { repeat: [0.4, 0.4] }) }) : (sealed || this.kind !== 'human') ? this.skinMat : this.iodineMat();
       const m = mesh(g, mat);
       const y0 = TOP - thick + 0.02;
       m.position.set(cx, y0, 0);
@@ -629,10 +657,78 @@ export class Patient {
     }
   }
 
+  iodineMat() {
+    // skin painted with povidone-iodine antiseptic for the incision
+    if (this._iodine) return this._iodine;
+    const base = new THREE.Color(this.colors.skin).lerp(new THREE.Color(0xa8541c), 0.42);
+    const c = noiseTexture(256, '#' + base.getHexString(), 340, 0.14, 0.05);
+    this._iodine = toon(0xffffff, { map: texFromCanvas(c, { repeat: [0.3, 0.3] }), rough: 0.5, wet: true, rim: 0.25 });
+    return this._iodine;
+  }
+
   ensureHeadCollider() {
     if (this.headBody || this.lids.skull) return;
     const b = this.ph.staticSphere(this.def.eyeOp ? 1.0 : 1.25, HEAD.x, this.def.eyeOp ? 1.15 : HEAD.y, 0);
     this.bodies.push(b); this.headBody = b;
+  }
+
+  buildDrape(windows) {
+    const th = this.level.room.theme;
+    const W = 14.4, Dz = 10.4, nx = 144, nz = 104;
+    let g = new THREE.PlaneGeometry(W, Dz, nx, nz);
+    g.rotateX(-Math.PI / 2);
+    g.translate(-3.55 + W / 2, 0, 0);
+    const T = this.level.layout.table;
+    const sstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const outside = (x, z, x0, x1, z0, z1, r) => { const dx = Math.max(x0 + r - x, 0, x - (x1 - r)); const dz = Math.max(z0 + r - z, 0, z - (z1 - r)); return Math.hypot(dx, dz) - r; };
+    const shapes = [
+      [-3.35, 3.35, -2.5, 2.5, TOP + 0.07, 0.9], [3.0, 8.7, -2.45, 2.45, 1.66, 0.6],
+      [-2.9, 3.35, -3.4, -2.25, 1.18, 0.45], [-2.9, 3.35, 2.25, 3.4, 1.18, 0.45], [8.4, 9.1, -1.5, 1.5, 1.75, 0.45],
+    ];
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i);
+      const tOut = outside(x, z, T.x0, T.x1, T.z0, T.z1, 0.2);
+      let y = tOut <= 0 ? 0.04 : 0.04 - 4.2 * sstep(0, 2.2, tOut) - tOut * 0.15;
+      for (const [x0, x1, z0, z1, h, r] of shapes) {
+        const o = outside(x, z, x0, x1, z0, z1, r);
+        const hy = o <= 0 ? h : h - (h - 0.04) * sstep(0, 1.25, o) - Math.max(0, o - 1.25) * 0.2;
+        if (hy > y) y = hy;
+      }
+      // cloth folds, stronger where it hangs
+      const hang = Math.min(1, Math.max(0, tOut) * 0.8);
+      y += (Math.sin(x * 2.3 + z * 0.7) * 0.025 + Math.sin(z * 3.1 - x * 0.4) * 0.02) * (0.3 + hang * 2.5);
+      p.setY(i, y);
+    }
+    g = g.toNonIndexed();
+    // cut the operating windows (slightly larger than the cavities, so the iodine-stained skin shows)
+    const pos = g.attributes.position, uv = g.attributes.uv;
+    const keep = [], keepUv = [];
+    const inWin = (x, z) => windows.some((R) => x > R.x0 - 0.22 && x < R.x1 + 0.22 && z > R.z0 - 0.22 && z < R.z1 + 0.22);
+    for (let i = 0; i < pos.count; i += 3) {
+      const cx = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3, cz = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
+      if (inWin(cx, cz)) continue;
+      for (let k = 0; k < 3; k++) { keep.push(pos.getX(i + k), pos.getY(i + k), pos.getZ(i + k)); keepUv.push(uv.getX(i + k), uv.getY(i + k)); }
+    }
+    const dg = new THREE.BufferGeometry();
+    dg.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
+    dg.setAttribute('uv', new THREE.Float32BufferAttribute(keepUv, 2));
+    dg.computeVertexNormals();
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+    x.fillStyle = th.sheet ? th.sheet[0] : '#3e8f7f'; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 256; i += 2) { x.fillStyle = `rgba(0,0,0,${0.03 + (i % 4) * 0.01})`; x.fillRect(0, i, 256, 1); x.fillRect(i, 0, 1, 256); }
+    for (let i = 0; i < 300; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * 0.05})`; x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+    const tex = texFromCanvas(c, { repeat: [10, 7] });
+    const drape = mesh(dg, toon(0x9fb8bf, { map: tex, side: THREE.DoubleSide, rough: 0.92, sheen: true, rim: 0.2 }));
+    this.group.add(drape);
+    this.drape = drape;
+    // window edge: adhesive incise-drape border
+    for (const R of windows) {
+      const sh = roundedRectShape(R.x0 - 0.3, R.x1 + 0.3, R.z0 - 0.3, R.z1 + 0.3, 0.3);
+      sh.holes.push(pathFromShape(roundedRectShape(R.x0 - 0.18, R.x1 + 0.18, R.z0 - 0.18, R.z1 + 0.18, 0.25)));
+      const rim = mesh(new THREE.ShapeGeometry(sh, 6).rotateX(-Math.PI / 2), toon(0xdfeee8, { rough: 0.35, transparent: true, opacity: 0.85 }), { cast: false });
+      rim.position.y = TOP + 0.085; this.group.add(rim);
+    }
   }
 
   tattooCanvas(text) {
@@ -838,6 +934,15 @@ export class Patient {
     if (this.wounds.length > 60) this.wounds = this.wounds.filter((w) => w.life > 0 && !w.stapled);
     // vessels visuals
     for (const v of this.vessels) v.render();
+    // blood pools rise in opened cavities
+    if (this.pools) for (const [k, pool] of Object.entries(this.pools)) {
+      const lid = k === 'chest' ? (this.lids.chest || this.lids.plate) : this.lids.belly;
+      const open = !lid || lid.state !== 'closed';
+      pool.visible = open && this.kind !== 'robot' ? true : open;
+      const lost = Math.max(0, 100 - this.blood) / 100;
+      const target = FLOOR + 0.05 + lost * 0.95 + Math.sin(t * 2 + (k === 'chest' ? 0 : 1)) * 0.004;
+      pool.position.y += (target - pool.position.y) * Math.min(1, dt * 1.5);
+    }
     // organ snapping tween
     for (const s of Object.values(this.slots)) {
       const o = s.occupant;

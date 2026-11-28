@@ -46,8 +46,8 @@ void main(){
     float l2 = luma(texture2D(tColor, uv + vec2(0.0,px.y)).rgb);
     float edgeC = smoothstep(0.16, 0.3, (abs(l1-l0)+abs(l2-l0)));
     float fade = 1.0 - smoothstep(30.0, 60.0, d);
-    float edge = max(edgeD, edgeC * 0.55) * fade;
-    col = mix(col, ink * (0.6 + 0.4*luma(col)), edge * 0.85);
+    float edge = max(edgeD, edgeC * 0.2) * fade;
+    col = mix(col, ink * (0.45 + 0.55*luma(col)), edge * 0.5);
   }
 
   // ---- grade (linear space) ----
@@ -57,8 +57,8 @@ void main(){
   col = (col - 0.18) * contrast + 0.18;
   col = mix(col, vec3(luma(col)) * vec3(0.95, 0.9, 0.85), desat);
   col = max(col, vec3(0.0));
-  // tonemap (soft)
-  col = col / (1.0 + col * 0.28);
+  // filmic tonemap (ACES fit)
+  col = clamp((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14), 0.0, 1.0);
 
   vec3 s = toSRGB(col);
   // night tint
@@ -80,7 +80,7 @@ export class Renderer {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false });
     this.renderer.setPixelRatio(1);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(this.renderer.domElement);
     this.canvas = this.renderer.domElement;
@@ -97,10 +97,10 @@ export class Renderer {
       uniforms: {
         tColor: { value: null }, tDepth: { value: null }, res: { value: new THREE.Vector2(1, 1) },
         cNear: { value: 0.1 }, cFar: { value: 100 }, time: { value: 0 },
-        outline: { value: 1.0 }, ink: { value: new THREE.Color(0x1d1424) }, grain: { value: 0.035 }, vignette: { value: 0.55 },
+        outline: { value: 1.0 }, ink: { value: new THREE.Color(0x1d1424) }, grain: { value: 0.018 }, vignette: { value: 0.5 },
         aberr: { value: 0.15 }, flashColor: { value: new THREE.Color(1, 1, 1) }, flash: { value: 0 }, desat: { value: 0 },
         shadowTint: { value: new THREE.Vector3(0.92, 0.96, 1.1) }, highTint: { value: new THREE.Vector3(1.06, 1.0, 0.92) },
-        sat: { value: 1.12 }, contrast: { value: 1.06 }, exposure: { value: 1.0 }, night: { value: 0 },
+        sat: { value: 1.08 }, contrast: { value: 1.04 }, exposure: { value: 0.95 }, night: { value: 0 },
       },
     });
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.post);

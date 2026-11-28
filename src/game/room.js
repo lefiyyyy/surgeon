@@ -42,9 +42,9 @@ export class Room {
     const th = this.theme;
     const G = this.group;
     // --- lights ---
-    this.hemi = new THREE.HemisphereLight(th.sky, th.ground, 1.15);
+    this.hemi = new THREE.HemisphereLight(th.sky, th.ground, 0.5);
     this.scene.add(this.hemi);
-    this.spot = new THREE.SpotLight(th.lamp, 3.4, 0, 0.62, 0.65, 0);
+    this.spot = new THREE.SpotLight(th.lamp, 2.5, 0, 0.62, 0.65, 0);
     this.spot.position.set(1.5, 24, 4);
     this.spot.target.position.set(0, 0, 0.5);
     this.spot.castShadow = true;
@@ -52,8 +52,8 @@ export class Room {
     this.spot.shadow.camera.near = 8; this.spot.shadow.camera.far = 40;
     this.spot.shadow.bias = -0.0008; this.spot.shadow.normalBias = 0.03;
     this.scene.add(this.spot, this.spot.target);
-    this.fill = new THREE.DirectionalLight(0x9fd0ff, 0.55); this.fill.position.set(-8, 10, 14); this.scene.add(this.fill);
-    this.rim = new THREE.DirectionalLight(0xff9ad5, 0.6); this.rim.position.set(6, 8, -14); this.scene.add(this.rim);
+    this.fill = new THREE.DirectionalLight(0x9fd0ff, 0.3); this.fill.position.set(-8, 10, 14); this.scene.add(this.fill);
+    this.rim = new THREE.DirectionalLight(0xff9ad5, 0.35); this.rim.position.set(6, 8, -14); this.scene.add(this.rim);
     this.monLight = new THREE.PointLight(0x5fe0b7, 1.2, 14, 1.5); this.monLight.position.set(-6.5, 5.5, -5.5); this.scene.add(this.monLight);
     this.redLight = new THREE.PointLight(0xff2a2a, 0, 40, 1); this.redLight.position.set(0, 12, -4); this.scene.add(this.redLight);
 
@@ -191,7 +191,70 @@ export class Room {
     G.add(lampG);
     this.lampBulbs = bulbs;
 
+    this.buildEquipment(steel);
     this.applyTheme(this.theme);
+  }
+
+  buildEquipment(steel) {
+    const G = this.group, L = LAYOUT;
+    // two-tone wall: painted upper wall above the tiled wainscot
+    this.paintMat = toon(0xdfe9e4, { rough: 0.9, rim: 0 });
+    const paint = mesh(new THREE.PlaneGeometry(60, 22), this.paintMat, { cast: false }); paint.position.set(0, 16.2, -13.17); G.add(paint);
+    const trim = mesh(new THREE.BoxGeometry(60, 0.35, 0.3), toon(0xb9c8c2, { rough: 0.6 })); trim.position.set(0, 5.2, -13.05); G.add(trim);
+    // anesthesia machine with breathing bellows
+    const am = new THREE.Group(); am.position.set(-12.9, L.floorY, -6.6); G.add(am);
+    const body = mesh(new RoundedBoxGeometry(3.0, 12.5, 2.4, 3, 0.25), toon(0xe9ece8, { rough: 0.5 })); body.position.y = 6.25; am.add(body);
+    const panel = mesh(new RoundedBoxGeometry(2.4, 2.2, 0.2, 2, 0.08), toon(0x253038, { rough: 0.3 })); panel.position.set(0, 9.6, 1.25); am.add(panel);
+    const scr = mesh(new THREE.PlaneGeometry(2.0, 1.6), basic(0x9ff0c8)); scr.position.set(0, 9.6, 1.36); am.add(scr);
+    for (let i = 0; i < 4; i++) { const k = mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.18, 14), toon([0x3a86c8, 0x5fe0b7, 0xffcc4d, 0xff5d5d][i], { rough: 0.35 })); k.rotation.x = Math.PI / 2; k.position.set(-0.9 + i * 0.6, 7.8, 1.25); am.add(k); }
+    const flowTube = mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.6, 10), toon(0xdff6ff, { transparent: true, opacity: 0.55, rough: 0.1 })); flowTube.position.set(1.15, 8.4, 1.25); am.add(flowTube);
+    const bellowsBase = mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.2, 18), steel); bellowsBase.position.y = 12.6; am.add(bellowsBase);
+    this.bellows = new THREE.Group(); this.bellows.position.y = 12.7; am.add(this.bellows);
+    for (let i = 0; i < 6; i++) { const r = mesh(new THREE.TorusGeometry(0.55, 0.1, 6, 18), toon(0x5a7a8c, { rough: 0.4 })); r.rotation.x = Math.PI / 2; r.position.y = 0.15 + i * 0.22; this.bellows.add(r); }
+    const dome = mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.8, 18, 1, true), toon(0xe0f4ff, { transparent: true, opacity: 0.35, rough: 0.05, side: THREE.DoubleSide, depthWrite: false }), { cast: false }); dome.position.y = 13.55; am.add(dome);
+    this.anesthesiaPort = new THREE.Vector3(-11.6, 3.6, -5.4);
+    // crash cart
+    const cart = new THREE.Group(); cart.position.set(15.6, L.floorY, -6.5); G.add(cart);
+    const cb = mesh(new RoundedBoxGeometry(3.6, 8.5, 2.6, 2, 0.15), toon(0xd8343f, { rough: 0.45 })); cb.position.y = 4.6; cart.add(cb);
+    for (let i = 0; i < 5; i++) { const dr = mesh(new THREE.BoxGeometry(3.2, 0.06, 0.1), toon(0x7a1a22)); dr.position.set(0, 1.6 + i * 1.5, 1.32); cart.add(dr); const hd = mesh(new THREE.BoxGeometry(1.0, 0.15, 0.2), steel); hd.position.set(0, 2.2 + i * 1.5, 1.4); cart.add(hd); }
+    const defibBox = mesh(new RoundedBoxGeometry(2.4, 1.2, 1.6, 2, 0.12), toon(0xffcc4d, { rough: 0.4 })); defibBox.position.y = 9.5; cart.add(defibBox);
+    // X-ray light box with a chest film
+    const xc = canvas(256, 320), x = xc.getContext('2d');
+    x.fillStyle = '#0d1418'; x.fillRect(0, 0, 256, 320);
+    const gr = x.createRadialGradient(128, 150, 20, 128, 160, 170); gr.addColorStop(0, 'rgba(90,120,140,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 256, 320);
+    x.strokeStyle = 'rgba(220,240,255,.85)'; x.lineCap = 'round';
+    x.lineWidth = 10; x.beginPath(); x.moveTo(128, 30); x.lineTo(128, 300); x.stroke();
+    x.lineWidth = 6; for (let i = 0; i < 9; i++) { const y = 60 + i * 24; for (const sd of [-1, 1]) { x.beginPath(); x.moveTo(128, y); x.bezierCurveTo(128 + sd * 60, y - 18, 128 + sd * 110, y + 10, 128 + sd * 96, y + 40); x.stroke(); } }
+    x.lineWidth = 8; x.beginPath(); x.moveTo(40, 52); x.quadraticCurveTo(128, 30, 216, 52); x.stroke();
+    x.fillStyle = 'rgba(220,240,255,.18)'; x.beginPath(); x.ellipse(110, 200, 46, 52, 0.3, 0, 7); x.fill();
+    const xr = mesh(new THREE.PlaneGeometry(2.6, 3.25), basic(0xffffff, { map: texFromCanvas(xc) })); xr.position.set(1.3, 10.4, -13.12); G.add(xr);
+    const xf = mesh(new RoundedBoxGeometry(3.0, 3.65, 0.2, 2, 0.08), toon(0xdfe9f0, { rough: 0.4, glow: 0.3 })); xf.position.set(1.3, 10.4, -13.25); G.add(xf);
+    // wall clock showing the real time
+    this.clockCanvas = canvas(200, 200); this.clockTex = texFromCanvas(this.clockCanvas);
+    const clock = mesh(new THREE.CircleGeometry(1.15, 32), basic(0xffffff, { map: this.clockTex })); clock.position.set(1.3, 14.3, -13.12); G.add(clock);
+    const cr = mesh(new THREE.TorusGeometry(1.18, 0.12, 8, 32), toon(0x2b2f38, { rough: 0.4 })); cr.position.set(1.3, 14.3, -13.1); G.add(cr);
+    this.drawClock();
+    // second surgical lamp
+    const lamp2 = new THREE.Group();
+    const lh = mesh(new THREE.CylinderGeometry(2.2, 2.6, 0.8, 24), toon(0xe8e2d4, { rough: 0.4 })); lamp2.add(lh);
+    const bl = mesh(new THREE.CircleGeometry(2.0, 24), toon(0xfff6d8, { glow: 1.4, emissive: 0xfff1c8, emissiveIntensity: 0.6 })); bl.rotation.x = Math.PI / 2; bl.position.y = -0.41; lamp2.add(bl);
+    const la = mesh(new THREE.CylinderGeometry(0.22, 0.22, 7, 8), steel); la.position.y = 3.8; lamp2.add(la);
+    lamp2.position.set(-5.5, 16.2, -9.4); lamp2.rotation.set(0.55, 0, -0.3); G.add(lamp2);
+    // sharps container on the wall
+    const sharps = mesh(new RoundedBoxGeometry(1.2, 1.4, 0.8, 2, 0.1), toon(0xffcc4d, { rough: 0.5 })); sharps.position.set(12.2, 7.0, -12.8); G.add(sharps);
+    const sl = mesh(new RoundedBoxGeometry(1.0, 0.3, 0.7, 2, 0.08), toon(0xd8343f, { rough: 0.5 })); sl.position.set(12.2, 7.8, -12.8); G.add(sl);
+  }
+
+  drawClock() {
+    const x = this.clockCanvas.getContext('2d'), d = new Date();
+    x.fillStyle = '#f6f3ea'; x.fillRect(0, 0, 200, 200);
+    x.strokeStyle = '#2b2233'; x.lineCap = 'round';
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; x.lineWidth = i % 3 ? 3 : 6; x.beginPath(); x.moveTo(100 + Math.sin(a) * 78, 100 - Math.cos(a) * 78); x.lineTo(100 + Math.sin(a) * 90, 100 - Math.cos(a) * 90); x.stroke(); }
+    const hand = (a, len, w, col) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.moveTo(100, 100); x.lineTo(100 + Math.sin(a) * len, 100 - Math.cos(a) * len); x.stroke(); };
+    const h = d.getHours() % 12 + d.getMinutes() / 60, m = d.getMinutes() + d.getSeconds() / 60;
+    hand((h / 12) * Math.PI * 2, 48, 7, '#2b2233'); hand((m / 60) * Math.PI * 2, 70, 5, '#2b2233'); hand((d.getSeconds() / 60) * Math.PI * 2, 76, 2, '#d8343f');
+    x.fillStyle = '#d8343f'; x.beginPath(); x.arc(100, 100, 5, 0, 7); x.fill();
+    this.clockTex.needsUpdate = true;
   }
 
   buildBin(B) {
@@ -242,6 +305,7 @@ export class Room {
     this.hemi.color.set(th.sky); this.hemi.groundColor.set(th.ground);
     this.spot.color.set(th.lamp);
     this.mattressMat.color.set(th.mattress);
+    if (this.paintMat) this.paintMat.color.set(new THREE.Color(th.wall).lerp(new THREE.Color(0xffffff), 0.72));
     this.scene.fog = new THREE.Fog(th.fog, 30, 70);
     this.scene.background = new THREE.Color(th.fog);
   }
@@ -318,6 +382,8 @@ export class Room {
   }
 
   update(dt, t) {
+    if (this.bellows) this.bellows.scale.y = 1 + Math.sin(t * 1.6) * 0.3;
+    this._ct = (this._ct || 0) + dt; if (this._ct > 1) { this._ct = 0; this.drawClock(); }
     for (const p of this.galleryFolk) {
       const u = p.userData;
       u.vy -= 30 * dt;

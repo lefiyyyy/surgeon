@@ -6,6 +6,7 @@ import { Audio } from './core/audio.js';
 import { Input } from './core/input.js';
 import { clamp, updateTweens, todayKey, dayDiff, bus } from './core/util.js';
 import { Renderer } from './gfx/renderer.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Physics } from './game/physics.js';
 import { Room, THEMES } from './game/room.js';
 import { FX, CameraRig } from './game/fx.js';
@@ -39,9 +40,24 @@ class Game {
     const gameEl = document.getElementById('game');
     this.renderer = new Renderer(gameEl);
     this.scene = new THREE.Scene();
+    // image-based lighting so wet organs, latex and steel get real reflections
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer.renderer);
+      this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      this.scene.environmentIntensity = 0.4;
+      pmrem.dispose();
+    } catch (e) { console.warn('env map failed', e); }
     this.camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.3, 120);
     this.camRig = new CameraRig(this.camera);
-    this.renderer.onResize = (w, h) => { this.camera.aspect = w / h; this.camera.fov = w / h < 1.5 ? 50 : 44; this.camera.updateProjectionMatrix(); this.fx && this.fx.setScale(this.renderer.rt.height); };
+    this.renderer.onResize = (w, h) => {
+      const a = w / h;
+      this.camera.aspect = a;
+      // keep the whole table in view on any aspect (phones in portrait get a wider lens)
+      const hHalf = Math.atan(Math.tan((22 * Math.PI) / 180) * 1.78);
+      this.camera.fov = a >= 1.7 ? 44 : Math.min(100, (2 * Math.atan(Math.tan(hHalf) / a) * 180) / Math.PI);
+      this.camera.updateProjectionMatrix();
+      this.fx && this.fx.setScale(this.renderer.rt.height);
+    };
     this.ph = new Physics();
     setBoot(0.5);
     this.room = new Room(this.scene, this.ph);
@@ -59,7 +75,13 @@ class Game {
     this.applySettings(true);
     SDK.onSettings((s) => Audio.setMute('sdk', s.muteAudio));
     Audio.setMute('sdk', SDK.muteAudio);
-    if (SDK.deviceType === 'mobile' || SDK.deviceType === 'tablet') { Input.enableTouch(document.getElementById('ui')); Input.showTouch(false); }
+    // touch controls: trust CrazyGames systemInfo when the SDK is there; otherwise coarse pointer / first real touch
+    const uiRoot = document.getElementById('ui');
+    Input.onTouchEnabled = () => { Input.showTouch(this.state === 'play'); if (Save.data.settings.quality === 'auto' && !this.autoPicked) { this.autoPicked = 'low'; this.renderer.setQuality('low'); } this.ui && this.ui.onTouchMode && this.ui.onTouchMode(); };
+    const sdkTouch = SDK.deviceType === 'mobile' || SDK.deviceType === 'tablet';
+    const coarse = !SDK.available && window.matchMedia && window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(pointer: fine)').matches;
+    if (sdkTouch || coarse) Input.enableTouch(uiRoot);
+    else if (!SDK.available) window.addEventListener('touchstart', () => Input.enableTouch(uiRoot), { once: true, passive: true });
     this.hand.setGlove(Save.data.gloves.equipped);
     this.renderer.resize();
     this.bindGlobal();
@@ -79,6 +101,8 @@ class Game {
       // land new players directly in gameplay (tutorial operation)
       this.startLevel(LEVELS[0], {});
     } else { this.ui.showTitle(); }
+    // real recorded SFX + music stream in after the first playable frame (keeps initial download tiny)
+    setTimeout(() => Audio.preload(), 1200);
     const boot = document.getElementById('boot');
     boot.classList.add('hide'); setTimeout(() => boot.remove(), 600);
     this.last = performance.now(); this.acc = 0; this.t = 0;
@@ -300,7 +324,8 @@ class Game {
       this.fpsT += dtReal; this.fpsN++;
       if (this.fpsT > 4) {
         const fps = this.fpsN / this.fpsT; this.fpsT = 0; this.fpsN = 0;
-        if (fps < 38 && this.renderer.quality !== 'low') { this.autoPicked = this.renderer.quality === 'high' ? 'medium' : 'low'; this.renderer.setQuality(this.autoPicked); }
+        if (fps < 38 && this.renderer.quality !== 'low') { this.autoPicked = this.renderer.quality === 'high' ? 'medium' : 'low'; this.renderer.setQuality(this.autoPicked); this.qLocked = true; }
+        else if (fps > 57 && this.renderer.quality === 'low' && !this.qLocked) { this.autoPicked = 'medium'; this.renderer.setQuality('medium'); this.qLocked = true; }
       }
     }
   }

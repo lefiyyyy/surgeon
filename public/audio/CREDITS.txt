@@ -1,0 +1,29 @@
+Butterfingers M.D. - audio credits
+All sound effects and music below are CC0 (public domain dedication) from OpenGameArt.org.
+Attribution is not required, but we thank the authors:
+
+Sound effects
+- "Squish Sounds Effects" by EZduzziteh - https://opengameart.org/content/squish-sounds-effects
+- "40 CC0 water / splash / slime SFX" by rubberduck - https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+- "25 CC0 mud sfx" by rubberduck - https://opengameart.org/content/25-cc0-mud-sfx
+- "100 CC0 metal and wood SFX" by rubberduck - https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+- "100 CC0 SFX" by rubberduck - https://opengameart.org/content/100-cc0-sfx
+- "75 CC0 breaking / falling / hit sfx" by rubberduck - https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+- "Fleshy Bone Break/Snap SFX" and "Deep Bone Crack/Break SFX" by Zane Little Music
+- "Ripping Into Meat" by Eldritch Grim
+- "cutlery sounds" by TinyWorlds
+- "Buzzsaw Sound Effect" by Spring Spring
+- "Electricity Sound Effects" by BMacZero, "Electric Buzz" by themightyglider
+- "Heartbeat sounds" and "Squeak toy sounds" by bart
+- "Beep Tone Sound SFX" by qubodup
+- "51 UI sound effects" by Kenney
+- "Level up, power up, Coin get (13 Sounds)" by wobbleboxx
+- "Swishes Sound Pack" by artisticdude
+- "Applause in a large hall or church" by eXpl0it3r
+- "Short alarm" by yd, "Little Grunts" by crueltyinc, "Victory" by celestialghost8
+
+Music
+- "Jazzy blues" by LushoGames (menu)
+- "Funked Up" by Joth (day shift)
+- "Countdown to Myocardial Infarction" by josepharaoh99 (night shift)
+- "Tense Drive" by beardalaxy (ER Rush)

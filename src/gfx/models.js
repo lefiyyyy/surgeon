@@ -13,7 +13,7 @@ export function mesh(geo, mat, { cast = true, receive = true } = {}) {
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // deformable smooth blob with vertex-colour mottling
-export function blob(fn, { seg = 28, color = 0xffffff, mottle = 0.12, seed = Math.random() * 100 } = {}) {
+export function blob(fn, { seg = 28, color = 0xffffff, mottle = 0.12, seed = Math.random() * 100, spots = 0 } = {}) {
   let g = new THREE.SphereGeometry(1, seg, Math.round(seg * 0.7));
   g.deleteAttribute('uv'); g.deleteAttribute('normal');
   g = mergeVertices(g);
@@ -26,14 +26,19 @@ export function blob(fn, { seg = 28, color = 0xffffff, mottle = 0.12, seed = Mat
     const r = fn(v.clone());
     p.setXYZ(i, r.x, r.y, r.z);
     const n = noise1(v.x * 5 + seed) * 0.5 + noise1(v.y * 7 + seed * 2) * 0.3 + noise1(v.z * 6 + seed * 3) * 0.2;
-    const k = 1 + n * mottle;
-    colors[i * 3] = base.r * k; colors[i * 3 + 1] = base.g * k; colors[i * 3 + 2] = base.b * k;
+    let k = 1 + n * mottle;
+    let cr = base.r, cg = base.g, cb = base.b;
+    if (spots) {
+      const sp = noise1(v.x * 9 + seed * 5) + noise1(v.y * 11 - seed) + noise1(v.z * 10 + seed * 3);
+      if (sp > 0.9) { const t = Math.min(1, (sp - 0.9) * 1.4) * spots; cr = cr * (1 - t) + 0.16 * t; cg = cg * (1 - t) + 0.14 * t; cb = cb * (1 - t) + 0.08 * t; }
+    }
+    colors[i * 3] = cr * k; colors[i * 3 + 1] = cg * k; colors[i * 3 + 2] = cb * k;
   }
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   g.computeVertexNormals();
   return g;
 }
-export function vmat(opts = {}) { const m = toon(0xffffff, { spec: 0.55, specPow: 30, rim: 0.4, ...opts }); m.vertexColors = true; return m; }
+export function vmat(opts = {}) { const m = toon(0xffffff, { rough: 0.42, wet: true, rim: 0.4, ...opts }); m.vertexColors = true; return m; }
 
 // ---------------- Cartoon organ faces ----------------
 const faceInk = basic(0x1d1424);
@@ -85,9 +90,14 @@ export const ORGAN_STYLE = {
   aheart: { color: 0xa05fff, old: 0x4f6b3f, size: 0.62 },
 };
 
+const tubeAlong = (pts, r, mat) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, r, 8), mat);
 export function organMesh(type, cond = 'new') {
   const st = ORGAN_STYLE[type];
   const col = cond === 'old' ? st.old : st.color;
+  const SP = cond === 'old' ? 0.85 : 0;
+  const artery = toon(cond === 'old' ? 0x7d4a52 : 0xc8324a, { rough: 0.35, wet: true });
+  const vein = toon(cond === 'old' ? 0x4f5570 : 0x4a62b8, { rough: 0.35, wet: true });
+  const fatM = toon(0xf0cf73, { rough: 0.45, wet: true });
   const g = new THREE.Group();
   let body;
   let faceAt = V(0, 0.5, 0.25), faceScale = 1;
@@ -103,12 +113,18 @@ export function organMesh(type, cond = 'new') {
       if (v.y < 0) { const k = 1 + v.y * 0.45; v.x *= k; v.z *= k; }
       v.multiplyScalar(r);
       return v.multiply(V(0.62, 0.62, 0.52));
-    }, { color: col, mottle: 0.18 });
+    }, { color: col, mottle: 0.18, spots: SP });
     body = mesh(geo, vmat());
-    // aorta / vessels stubs
-    const tube = toon(cond === 'old' ? 0x6f5b6a : 0xd94a6a, { rim: 0.3 });
-    const a1 = mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.45, 10), tube); a1.position.set(0.1, 0.62, 0); a1.rotation.z = -0.4; g.add(a1);
-    const a2 = mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.38, 10), toon(0x6a7fd8)); a2.position.set(-0.18, 0.58, -0.05); a2.rotation.z = 0.5; g.add(a2);
+    // aortic arch, pulmonary trunk, vena cava, coronary arteries and epicardial fat
+    g.add(tubeAlong([V(0.08, 0.35, 0.05), V(0.12, 0.72, 0.02), V(-0.05, 0.92, -0.05), V(-0.3, 0.82, -0.1), V(-0.38, 0.6, -0.12)], 0.12, artery));
+    g.add(tubeAlong([V(-0.12, 0.38, 0.18), V(-0.18, 0.66, 0.24), V(-0.36, 0.74, 0.2)], 0.1, vein));
+    g.add(tubeAlong([V(0.3, 0.3, -0.1), V(0.42, 0.62, -0.18), V(0.4, 0.82, -0.2)], 0.09, vein));
+    const coronary = toon(cond === 'old' ? 0x5a3a40 : 0xa8203a, { rough: 0.3, wet: true });
+    for (const [a, b2] of [[0.2, 1], [-0.5, -1], [1.4, 1]]) {
+      const pts = []; for (let i = 0; i <= 8; i++) { const t = i / 8; const ang = a + t * 0.5 * b2; const yy = 0.35 - t * 0.85; const rr = 0.56 * (yy < 0 ? 1 + yy * 0.42 : 1) + 0.025; pts.push(V(Math.cos(ang) * rr * 1.0, yy * 0.62 / 0.62, Math.sin(ang) * rr * 0.86)); }
+      g.add(tubeAlong(pts, 0.028, coronary));
+    }
+    for (let i = 0; i < 4; i++) { const f = mesh(new THREE.SphereGeometry(0.09 + Math.random() * 0.05, 8, 6), fatM, { cast: false }); const a = Math.random() * 6.28; f.position.set(Math.cos(a) * 0.42, 0.32 + Math.random() * 0.1, Math.sin(a) * 0.34); f.scale.set(1.4, 0.6, 1); g.add(f); }
     faceAt = V(0, 0.15, 0.48); faceScale = 1.2;
   } else if (type === 'lung') {
     const geo = blob((v) => {
@@ -116,7 +132,7 @@ export function organMesh(type, cond = 'new') {
       if (v.x < -0.2) v.x = -0.2 + (v.x + 0.2) * 0.4;
       v.y += Math.sin(v.x * 4) * 0.05;
       return v;
-    }, { color: col, mottle: 0.25 });
+    }, { color: col, mottle: 0.25, spots: SP });
     body = mesh(geo, vmat({ spec: 0.3 }));
     faceAt = V(0.05, 0.1, 0.42);
   } else if (type === 'kidney') {
@@ -124,7 +140,7 @@ export function organMesh(type, cond = 'new') {
       v.multiply(V(0.32, 0.48, 0.26));
       if (v.x < 0) v.x *= 1 - 0.55 * Math.exp(-v.y * v.y * 30);
       return v;
-    }, { color: col, mottle: 0.15 });
+    }, { color: col, mottle: 0.15, spots: SP });
     body = mesh(geo, vmat());
     faceAt = V(0.05, 0.05, 0.25); faceScale = 0.75;
   } else if (type === 'liver') {
@@ -132,7 +148,7 @@ export function organMesh(type, cond = 'new') {
       v.multiply(V(0.95, 0.42, 0.6));
       v.y *= 1 - (v.x + 1) * 0.18;
       return v;
-    }, { color: col, mottle: 0.15 });
+    }, { color: col, mottle: 0.15, spots: SP });
     body = mesh(geo, vmat());
     faceAt = V(-0.2, 0.25, 0.48); faceScale = 1.1;
   } else if (type === 'stomach') {
@@ -140,7 +156,7 @@ export function organMesh(type, cond = 'new') {
       v.multiply(V(0.62, 0.45, 0.45));
       v.x += Math.max(0, -v.y) * 0.25;
       return v;
-    }, { color: col, mottle: 0.12 });
+    }, { color: col, mottle: 0.12, spots: SP });
     body = mesh(geo, vmat());
     faceAt = V(0.05, 0.25, 0.4);
   } else if (type === 'brain') {
@@ -150,7 +166,7 @@ export function organMesh(type, cond = 'new') {
       const gyri = 1 + 0.06 * Math.sin(v.y * 14 + Math.sin(v.z * 9 + seed) * 2) * Math.sin(v.z * 12 + v.x * 6);
       v.multiplyScalar(groove * gyri);
       return v.multiply(V(0.68, 0.55, 0.85));
-    }, { color: col, mottle: 0.15, seg: 40 });
+    }, { color: col, mottle: 0.15, seg: 40, spots: SP * 0.6 });
     body = mesh(geo, vmat({ spec: 0.4 }));
     faceAt = V(0, 0.3, 0.6);
   } else if (type === 'eye') {
@@ -181,12 +197,24 @@ export function organMesh(type, cond = 'new') {
   }
   g.add(body);
   g.userData.body = body;
-  if (faceAt) {
-    const f = makeFace(cond === 'old' ? 'sick' : 'happy', faceScale);
-    f.position.copy(faceAt);
-    f.lookAt(faceAt.clone().add(V(0, 1.5, 1)));
-    f.rotateX(Math.PI / 2);
-    g.add(f); g.userData.face = f;
+  // anatomical extras per organ
+  if (type === 'lung') {
+    g.add(tubeAlong([V(-0.2, 0.62, 0.0), V(-0.35, 0.85, 0.0), V(-0.4, 1.12, 0.02)], 0.1, toon(0xe9d6c8, { rough: 0.4, wet: true })));
+    for (let i = 0; i < 3; i++) g.add(tubeAlong([V(-0.15, 0.2 - i * 0.3, 0.32), V(0.15, 0.25 - i * 0.32, 0.4), V(0.4, 0.15 - i * 0.3, 0.32)], 0.018, toon(cond === 'old' ? 0x2a2428 : 0xc65a74, { rough: 0.5 })));
+  } else if (type === 'kidney') {
+    g.add(tubeAlong([V(-0.2, -0.05, 0), V(-0.35, -0.3, 0.05), V(-0.3, -0.7, 0.1)], 0.045, toon(0xe8d2b0, { rough: 0.4, wet: true })));
+    g.add(tubeAlong([V(-0.2, 0.06, 0.06), V(-0.42, 0.12, 0.08)], 0.05, artery));
+    g.add(tubeAlong([V(-0.2, 0.0, -0.06), V(-0.42, 0.02, -0.1)], 0.055, vein));
+  } else if (type === 'liver') {
+    const gb = mesh(blob((v) => v.multiply(V(0.22, 0.14, 0.14)), { color: cond === 'old' ? 0x4f5a2a : 0x4f9a46, mottle: 0.2 }), vmat()); gb.position.set(0.2, -0.32, 0.25); g.add(gb);
+    g.add(tubeAlong([V(-0.7, 0.36, 0.2), V(0.0, 0.42, 0.28), V(0.6, 0.3, 0.2)], 0.02, toon(cond === 'old' ? 0x5a5a3a : 0x7a2a30, { rough: 0.5 })));
+  } else if (type === 'stomach') {
+    g.add(tubeAlong([V(-0.3, 0.32, 0), V(-0.38, 0.62, 0.02), V(-0.42, 0.95, 0.0)], 0.11, toon(cond === 'old' ? 0x9a8a70 : 0xe9a596, { rough: 0.4, wet: true })));
+    g.add(tubeAlong([V(0.45, -0.18, 0.0), V(0.7, -0.28, 0.1), V(0.82, -0.05, 0.2)], 0.1, toon(cond === 'old' ? 0x9a8a70 : 0xe9a596, { rough: 0.4, wet: true })));
+    for (let i = 0; i < 4; i++) g.add(tubeAlong([V(-0.35 + i * 0.2, 0.3, 0.38), V(-0.3 + i * 0.2, 0.0, 0.46), V(-0.25 + i * 0.2, -0.3, 0.38)], 0.012, artery));
+  } else if (type === 'brain') {
+    const cb = mesh(blob((v) => { v.multiplyScalar(1 + 0.05 * Math.sin(v.y * 30)); return v.multiply(V(0.32, 0.22, 0.5)); }, { color: cond === 'old' ? 0x8a7a86 : 0xe9909f, mottle: 0.2, seg: 30 }), vmat()); cb.position.set(-0.55, -0.28, 0); g.add(cb);
+    g.add(mesh(new THREE.CylinderGeometry(0.12, 0.09, 0.45, 10), toon(cond === 'old' ? 0x9a8a90 : 0xf0b8c0, { rough: 0.4, wet: true })).translateY(-0.5).translateX(-0.25));
   }
   return g;
 }
@@ -210,7 +238,7 @@ export function parasiteMesh() {
 }
 
 // ---------------- Tools (local +Z = tip direction, origin = grip) ----------------
-const metal = () => toon(0xd8e0e3, { spec: 0.9, specPow: 25, rim: 0.5, map: texFromCanvas(brushedTexture()) });
+const metal = () => toon(0xdfe6ea, { metal: 1, rough: 0.26, rim: 0.3, map: texFromCanvas(brushedTexture()) });
 export function toolMesh(type, colorAccent = 0x2ab7a9) {
   const g = new THREE.Group();
   const accent = toon(colorAccent, { spec: 0.4 });
@@ -371,7 +399,7 @@ function patternTexture(kind, base) {
 
 export function gloveMaterial(id) {
   const gl = GLOVES[id] || GLOVES.classic;
-  const m = toon(gl.pattern ? 0xffffff : gl.color, { spec: gl.spec ?? 0.55, specPow: gl.spec ? 18 : 35, rim: 0.55, rimColor: gl.rim ?? 0xd6f3ff, map: gl.pattern ? patternTexture(gl.pattern, gl.color) : null });
+  const m = toon(gl.pattern ? 0xffffff : gl.color, { rough: gl.spec ? 0.22 : 0.36, metal: id === 'chrome' || id === 'gold' ? 0.9 : 0, sheen: true, rim: 0.55, rimColor: gl.rim ?? 0xd6f3ff, map: gl.pattern ? patternTexture(gl.pattern, gl.color) : null });
   m.userData.disco = !!gl.disco;
   return m;
 }

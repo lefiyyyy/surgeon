@@ -29,10 +29,12 @@ const INJECT_MAIN = `
 #include <opaque_fragment>
 `;
 
+// Stylised-realistic surface: PBR (standard / physical for wet tissue) + a soft rim light.
+// The old option names are kept: spec -> glossiness, metal -> metalness, wet -> clearcoat.
 export function toon(color, opts = {}) {
-  const m = new THREE.MeshToonMaterial({
+  const spec = opts.spec ?? 0;
+  const params = {
     color: new THREE.Color(color),
-    gradientMap: gradientMap(),
     map: opts.map || null,
     transparent: !!opts.transparent,
     opacity: opts.opacity ?? 1,
@@ -40,12 +42,19 @@ export function toon(color, opts = {}) {
     emissive: new THREE.Color(opts.emissive ?? 0x000000),
     emissiveIntensity: opts.emissiveIntensity ?? 1,
     depthWrite: opts.depthWrite ?? true,
-  });
+    roughness: opts.rough ?? (spec ? Math.max(0.14, 0.78 - spec * 0.55) : 0.82),
+    metalness: opts.metal ?? 0,
+  };
+  let m;
+  if (opts.wet || opts.sheen) {
+    m = new THREE.MeshPhysicalMaterial({ ...params, clearcoat: opts.wet ? 1 : 0, clearcoatRoughness: opts.wet ? 0.12 : 0, sheen: opts.sheen ? 0.6 : 0, sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.4 });
+  } else m = new THREE.MeshStandardMaterial(params);
+  if (opts.bump) { m.bumpMap = opts.bump; m.bumpScale = opts.bumpScale ?? 1; }
   const u = {
     rimColor: { value: new THREE.Color(opts.rimColor ?? 0xbfe8ff) },
-    rimStrength: { value: opts.rim ?? 0.35 },
-    specStrength: { value: opts.spec ?? 0.0 },
-    specPow: { value: opts.specPow ?? 40 },
+    rimStrength: { value: (opts.rim ?? 0.35) * 0.4 },
+    specStrength: { value: 0 },
+    specPow: { value: 40 },
     glow: { value: opts.glow ?? 0 },
   };
   m.userData.u = u;
@@ -53,7 +62,7 @@ export function toon(color, opts = {}) {
     Object.assign(sh.uniforms, u);
     sh.fragmentShader = INJECT_PARS + sh.fragmentShader.replace('#include <opaque_fragment>', INJECT_MAIN);
   };
-  m.customProgramCacheKey = () => 'toonx';
+  m.customProgramCacheKey = () => 'pbrx';
   return m;
 }
 

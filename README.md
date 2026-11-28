@@ -5,8 +5,11 @@
 A wobbly, physics-driven surgery comedy for the web, built for CrazyGames. You control one clumsy gloved hand: cut along the dotted line, crack ribs, yank out sick organs (they have little faces), toss them into the bin from across the room, and drop a fresh heart in before the patient runs dry. It's an original game in the "clumsy surgeon" genre, with its own characters, levels, art and audio.
 
 - **Engine:** Three.js (r187) + cannon-es physics, bundled with Vite
-- **Build size:** about 1.1 MB unpacked, 0.43 MB zipped, 13 files, all paths relative
-- **Assets:** 100% procedural. Every model, texture and sound effect, and all the music, is generated in code at runtime. Fonts are OFL (Lilita One, Permanent Marker, VT323, Nunito via @fontsource). No third-party art or audio, so there are no licensing issues.
+- **Build size:** about 5 MB unpacked, 4 MB zipped, 20 files, all paths relative. The audio streams in after the first playable frame, so the initial download stays around 1 MB.
+- **Assets:**
+  - Models and textures are procedural (generated in code).
+  - **Sound effects and music are real CC0 recordings** from OpenGameArt: wet squishes, bone snaps, metal tools, a buzzsaw, electric sparks, a monitor beep, heartbeat, applause and four music tracks. They're packed into one SFX sprite (`public/audio/sfx.mp3`) plus streamed music, about 3.8 MB in total. Sources are listed in `public/audio/CREDITS.txt`.
+  - Fonts are OFL (Lilita One, Permanent Marker, VT323, Nunito via @fontsource).
 
 ## Run / build / package
 
@@ -21,7 +24,9 @@ Upload `release/butterfingers-md.zip` (or the `dist/` folder) in the CrazyGames 
 
 ## Controls (shown in-game, layout-aware labels)
 
-| Action | Mouse / keyboard | Touch (mobile/tablet only) |
+Phones and tablets get dedicated touch controls: drag anywhere to move the hand, with big GRAB / PRESS / USE buttons under the right thumb and LIFT / rotate buttons on the left edge. Grabs and bone cracks vibrate. The tutorial and hints use touch wording, a rotate-to-landscape screen appears in portrait, and the layout respects notches and safe areas.
+
+| Action | Mouse / keyboard | Touch (mobile/tablet) |
 |---|---|---|
 | Move hand | Mouse (pointer-locked to the game; Esc releases) | Drag |
 | Grab / hold / throw | Hold **Left click**, flick & release to throw | GRAB |
@@ -48,6 +53,12 @@ Upload `release/butterfingers-md.zip` (or the `dist/` folder) in the CrazyGames 
   - Live vitals: EKG, flatline, a missing heart bleeds faster.
   - Organ damage, plus bin and floor penalties.
 - **Complications:** the patient wakes up mid-surgery, cardiac arrest (defibrillate!), power outages, hiccups, burst vessels.
+- **Look:**
+  - Physically based materials with environment reflections: wet glossy organs, steel tools, latex gloves.
+  - Surgical drapes with an operating window and iodine-stained skin.
+  - Fat and flesh layers in the cavity, plus a blood pool that rises as the patient bleeds.
+  - Anatomical organ detail: coronary arteries, aorta, bronchi, ureters, gallbladder.
+  - Operating-room equipment: anesthesia machine with breathing bellows, crash cart, X-ray light box, real-time wall clock.
 - **Juice:**
   - Combo scoring with style points: "NOTHING BUT NET!" bin trick shots, speedy swaps.
   - Hit-stop, slow-mo, screen shake, particles and splat decals.
@@ -76,7 +87,7 @@ Requirements below are from docs.crazygames.com (technical, gameplay, ads and qu
 
 **Technical**
 - [x] Initial download ≤ 50 MB (≤ 20 MB for the mobile homepage): the whole game is about 1 MB.
-- [x] File count ≤ 1500: 13 files. Only relative paths (`base: './'`).
+- [x] File count ≤ 1500: 20 files. Only relative paths (`base: './'`).
 - [x] SDK v3 loaded in `<head>` before game code, `await SDK.init()` during the loading screen, and every call guarded for `disabled` / missing / adblocked environments.
 - [x] `loadingStart` → `loadingStop` → **first `gameplayStart` when the player is actually in an operation** (used to measure initial download size).
 - [x] `gameplayStop` on pause, results, menus. `gameplayStart` on resume and new operation. Both are de-duplicated. Not called on tab or focus changes; the game just freezes internally.

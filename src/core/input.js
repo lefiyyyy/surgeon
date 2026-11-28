@@ -127,45 +127,69 @@ export const Input = {
     this.wheel = 0;
   },
 
-  // ---- touch (enabled only when the SDK says device is mobile/tablet) ----
+  // ---- touch controls (enabled from SDK systemInfo; without the SDK: coarse pointer or first real touch) ----
+  haptic(ms = 12) { if (this.touchMode && navigator.vibrate) { try { navigator.vibrate(ms); } catch { /* not allowed */ } } },
   enableTouch(root) {
     if (this.touchMode) return;
     this.touchMode = true;
+    document.body.classList.add('touch');
     const pad = document.createElement('div');
     pad.className = 'touch-pad';
     pad.innerHTML = `
       <div class="tp-left">
-        <button data-k="rotL">⟲</button><button data-k="rotR">⟳</button>
-        <button data-k="up">▲</button><button data-k="down">▼</button>
+        <button data-k="up" class="tp-s" aria-label="Lift hand">▲<small>LIFT</small></button>
+        <div class="tp-row"><button data-k="rotL" class="tp-s" aria-label="Rotate left">⟲</button><button data-k="rotR" class="tp-s" aria-label="Rotate right">⟳</button></div>
       </div>
       <div class="tp-right">
         <button data-k="use" class="tp-use">USE</button>
+        <button data-k="down" class="tp-down">PRESS</button>
         <button data-k="grab" class="tp-grab">GRAB</button>
       </div>`;
     root.appendChild(pad);
     this.touchPad = pad;
     for (const b of pad.querySelectorAll('button')) {
       const k = b.dataset.k;
-      const on = (e) => { e.preventDefault(); e.stopPropagation(); this.touch[k] = true; b.classList.add('on'); if (k === 'grab') this.mouse.leftPressed = true; if (k === 'use') pressed.add('Space'); };
+      const on = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        if (this.touch[k]) return;
+        this.touch[k] = true; b.classList.add('on');
+        if (k === 'grab') { this.mouse.leftPressed = true; this.haptic(10); }
+        if (k === 'use') pressed.add('Space');
+      };
       const off = (e) => { e.preventDefault(); e.stopPropagation(); this.touch[k] = false; b.classList.remove('on'); };
       b.addEventListener('touchstart', on, { passive: false });
       b.addEventListener('touchend', off, { passive: false });
       b.addEventListener('touchcancel', off, { passive: false });
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
     }
-    // drag anywhere else on the game to move the hand (relative, like a trackpad)
-    let last = null;
-    this.el.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; last = { x: t.clientX, y: t.clientY, id: t.identifier }; e.preventDefault(); }, { passive: false });
-    this.el.addEventListener('touchmove', (e) => {
-      e.preventDefault();
+    // one finger anywhere on the game moves the hand (relative, like a trackpad: precise on small screens)
+    const drag = new Map();
+    const start = (e) => {
+      if (e.target.closest && e.target.closest('.touch-pad button, .hudbtns, .btn, .screen:not(.hud)')) return;
+      for (const t of e.changedTouches) drag.set(t.identifier, { x: t.clientX, y: t.clientY });
+      if (this.wantLock) e.preventDefault();
+    };
+    const move = (e) => {
+      if (!drag.size) return;
+      if (this.wantLock) e.preventDefault();
+      const r = this.el.getBoundingClientRect();
+      const k = 2.1 * this.sens * (r.width < 700 ? 1.15 : 1);
       for (const t of e.changedTouches) {
-        if (!last || t.identifier !== last.id) continue;
-        const r = this.el.getBoundingClientRect();
-        this.cursor.x = clamp(this.cursor.x + ((t.clientX - last.x) * 2.4) / r.width, -1, 1);
-        this.cursor.y = clamp(this.cursor.y - ((t.clientY - last.y) * 2.4) / r.height, -1, 1);
-        last.x = t.clientX; last.y = t.clientY;
+        const d = drag.get(t.identifier);
+        if (!d) continue;
+        const nx = clamp(this.cursor.x + ((t.clientX - d.x) * k) / r.width, -1, 1);
+        const ny = clamp(this.cursor.y - ((t.clientY - d.y) * k) / r.height, -1, 1);
+        this.travel += Math.hypot(nx - this.cursor.x, ny - this.cursor.y);
+        this.cursor.x = nx; this.cursor.y = ny;
+        d.x = t.clientX; d.y = t.clientY;
       }
-    }, { passive: false });
-    this.el.addEventListener('touchend', () => { last = null; }, { passive: false });
+    };
+    const end = (e) => { for (const t of e.changedTouches) drag.delete(t.identifier); };
+    window.addEventListener('touchstart', start, { passive: false });
+    window.addEventListener('touchmove', move, { passive: false });
+    window.addEventListener('touchend', end, { passive: true });
+    window.addEventListener('touchcancel', end, { passive: true });
+    if (this.onTouchEnabled) this.onTouchEnabled();
   },
   showTouch(on) { if (this.touchPad) this.touchPad.style.display = on ? '' : 'none'; },
 };

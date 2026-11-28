@@ -32,6 +32,7 @@ const ICON = {
   lmb: `<svg viewBox="0 0 48 48"><rect x="12" y="4" width="24" height="40" rx="12" fill="#f6efe1" stroke="#1d1424" stroke-width="3"/><path d="M12 16a12 12 0 0 1 12-12v16H12z" fill="#5fe0b7" stroke="#1d1424" stroke-width="3"><animate attributeName="fill" values="#5fe0b7;#ffcc4d;#5fe0b7" dur=".8s" repeatCount="indefinite"/></path><line x1="24" y1="4" x2="24" y2="20" stroke="#1d1424" stroke-width="3"/></svg>`,
   rmb: `<svg viewBox="0 0 48 48"><rect x="12" y="4" width="24" height="40" rx="12" fill="#f6efe1" stroke="#1d1424" stroke-width="3"/><path d="M36 16a12 12 0 0 0-12-12v16h12z" fill="#ff8fc8" stroke="#1d1424" stroke-width="3"><animate attributeName="fill" values="#ff8fc8;#ffcc4d;#ff8fc8" dur=".8s" repeatCount="indefinite"/></path><line x1="24" y1="4" x2="24" y2="20" stroke="#1d1424" stroke-width="3"/></svg>`,
   throw: `<svg viewBox="0 0 48 48"><path d="M6 38 Q20 4 40 20" fill="none" stroke="#1d1424" stroke-width="3" stroke-dasharray="4 4"><animate attributeName="stroke-dashoffset" values="16;0" dur=".6s" repeatCount="indefinite"/></path><rect x="32" y="22" width="12" height="18" rx="2" fill="#ff5d5d" stroke="#1d1424" stroke-width="3"/><circle cx="8" cy="36" r="5" fill="#e0485f" stroke="#1d1424" stroke-width="3"/></svg>`,
+  finger: `<svg viewBox="0 0 48 48"><path d="M20 44V22a3 3 0 0 1 6 0v10l10 2a4 4 0 0 1 3 5l-2 5" fill="#f6efe1" stroke="#1d1424" stroke-width="3" stroke-linejoin="round"/><circle cx="23" cy="10" r="5" fill="none" stroke="#ff5d5d" stroke-width="3"><animate attributeName="r" values="3;8;3" dur="1s" repeatCount="indefinite"/></circle></svg>`,
   pause: `<svg viewBox="0 0 24 24" class="ico"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="currentColor"/></svg>`,
   back: `<svg viewBox="0 0 24 24" class="ico"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   gear: `<svg viewBox="0 0 24 24" class="ico"><path fill="currentColor" d="M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5zm9 4.6v-2.2l-2.3-.5a7 7 0 0 0-.8-1.9l1.3-2-1.6-1.6-2 1.3a7 7 0 0 0-1.9-.8L13.1 3h-2.2l-.5 2.3a7 7 0 0 0-1.9.8l-2-1.3-1.6 1.6 1.3 2a7 7 0 0 0-.8 1.9L3 10.9v2.2l2.3.5c.2.7.4 1.3.8 1.9l-1.3 2 1.6 1.6 2-1.3c.6.4 1.2.6 1.9.8l.5 2.3h2.2l.5-2.3c.7-.2 1.3-.4 1.9-.8l2 1.3 1.6-1.6-1.3-2c.4-.6.6-1.2.8-1.9z"/></svg>`,
@@ -124,7 +125,9 @@ export class UI {
     this.popupLayer = h('<div class="popups"></div>');
     this.toastLayer = h('<div class="toasts"></div>');
     this.splatLayer = h('<div class="splat-ov"></div>');
-    root.append(this.splatLayer, this.popupLayer, this.toastLayer);
+    this.rotateOv = h(`<div class="rotate-ov"><div class="rot-ico">📱</div><b>Turn your phone sideways</b><p>Surgery needs a wide view. Rotate to landscape for the best experience.</p><button class="btn small paper" data-a="anyway">Play anyway</button></div>`);
+    this.rotateOv.addEventListener('click', (e) => { if (e.target.closest('[data-a=anyway]')) document.body.classList.add('portrait-ok'); });
+    root.append(this.splatLayer, this.popupLayer, this.toastLayer, this.rotateOv);
     this.cur = null;
     this.hudCache = {};
     this.v = new THREE.Vector3();
@@ -316,8 +319,11 @@ export class UI {
     if (!this.hud || !this.hud.tut) return;
     const st = T.steps[T.i];
     if (!st) { this.hud.tut.remove(); this.hud.tut = null; $('[data-a=skip]', this.hud.el)?.remove(); Save.data.tutorialDone = true; Save.save(); return; }
-    const txt = st.text.replace('LEFT CLICK', `<span class="key m">LEFT CLICK</span>`).replace('RIGHT CLICK', `<span class="key r">RIGHT CLICK</span>`).replace('SHIFT', keyHTML('ShiftLeft'));
-    this.hud.tut.innerHTML = `${ICON[st.icon] || ICON.mouse}<div><div class="step">Step ${T.i + 1} / ${T.steps.length}</div><div class="txt">${txt}</div>${st.progress ? '<div class="prog"><i style="width:0%"></i></div>' : ''}</div>`;
+    const touch = Input.touchMode && st.ttext;
+    const txt = touch
+      ? esc(st.ttext).replace('GRAB', '<span class="key s">GRAB</span>').replace('PRESS', '<span class="key r">PRESS</span>')
+      : st.text.replace('LEFT CLICK', `<span class="key m">LEFT CLICK</span>`).replace('RIGHT CLICK', `<span class="key r">RIGHT CLICK</span>`).replace('SHIFT', keyHTML('ShiftLeft'));
+    this.hud.tut.innerHTML = `${touch ? ICON.finger : ICON[st.icon] || ICON.mouse}<div><div class="step">Step ${T.i + 1} / ${T.steps.length}</div><div class="txt">${txt}</div>${st.progress ? '<div class="prog"><i style="width:0%"></i></div>' : ''}</div>`;
     this.hud.tut.style.animation = 'none'; void this.hud.tut.offsetWidth; this.hud.tut.style.animation = '';
   }
 
@@ -365,6 +371,7 @@ export class UI {
     if (!level.hintsOn) return '';
     const hand = level.hand;
     const tool = hand.heldTool;
+    if (Input.touchMode) return this.touchHint(level, hand, tool);
     const down = `${K.RMB}/${keyHTML('ShiftLeft')}`;
     const sp = keyHTML('Space', 's');
     if (hand.anchor) return `Keep pulling to rip it! ${hand.anchor.kind === 'lid' ? '(ouch)' : '(OUCH)'} · release ${K.LMB} to let go`;
@@ -388,6 +395,21 @@ export class UI {
     if (hand.candidate) { const c = hand.candidate; const nm = c.ent ? c.ent.name : c.anchor.kind === 'rib' ? 'Rib (rip by hand!)' : 'Skin (rip by hand!)'; return `Hold ${K.LMB} to grab <b>${esc(nm)}</b>`; }
     return `Move the mouse · hold ${K.LMB} to grab · ${K.WHEEL}/${keyHTML('KeyW')} raise hand · ${keyHTML('KeyP')} pause`;
   }
+
+  touchHint(level, hand, tool) {
+    const G = '<span class="key s">GRAB</span>', P = '<span class="key r">PRESS</span>', U = '<span class="key m">USE</span>';
+    if (hand.anchor) return `Keep dragging to rip it! Let go of ${G} to stop`;
+    if (tool) {
+      const nm = TOOL_NAMES[tool.type];
+      const m = { scalpel: `hold ${P} and drag along the dotted line`, laser: `hold ${U} to fire`, saw: `hold ${U} to spin, touch the ribs`, hammer: `tap ${U} to swing`, drill: `hold ${U} on a screw`, stapler: `tap ${U} on a bleeding spot`, defib: `tap ${U} on the chest` };
+      const syr = tool.empty ? 'Empty! Throw it in the bin.' : `hold ${P} on the patient to inject`;
+      return `${nm}: ${tool.type.startsWith('syringe') ? syr : m[tool.type] || ''}`;
+    }
+    if (hand.held) return `Drag & let go of ${G} to throw · ${P} lowers it`;
+    if (hand.candidate) { const c = hand.candidate; const nm = c.ent ? c.ent.name : 'it (rip by hand!)'; return `Hold ${G} to grab <b>${esc(nm)}</b>`; }
+    return `Drag to move · ${G} grab · ${P} press down · ${U} tool`;
+  }
+  onTouchMode() { this.hudCache.hint = null; if (this.game.level && this.game.level.tutorial) this.tutorialStep(this.game.level.tutorial); }
 
   objectiveDone(o) { this.toast('✔', 'Objective complete', o.text); }
   comboUpdate(combo, pts) {

@@ -440,183 +440,171 @@ function makeLoop(kind, pan = 0) {
   };
 }
 
-// ---------- Music: procedural sequencer ----------
-const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
-const TRACKS = {
-  menu: { bpm: 96, swing: 0.58, chords: [[65, 69, 72, 76], [64, 67, 71, 74], [62, 65, 69, 72], [67, 71, 74, 77]], bass: [41, 40, 38, 43], style: 'bossa', key: [0, 2, 4, 5, 7, 9, 11], root: 65 },
-  op: { bpm: 116, swing: 0.55, chords: [[57, 60, 64, 67], [62, 66, 69, 72], [53, 57, 60, 64], [52, 56, 59, 62]], bass: [45, 50, 41, 40], style: 'funk', key: [0, 2, 3, 5, 7, 8, 10], root: 57 },
-  night: { bpm: 92, swing: 0.5, chords: [[60, 63, 67, 70], [56, 60, 63, 67], [53, 56, 60, 63], [55, 59, 62, 65]], bass: [36, 44, 41, 43], style: 'dark', key: [0, 2, 3, 5, 7, 8, 11], root: 60 },
-  rush: { bpm: 132, swing: 0.5, chords: [[57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 65], [52, 56, 59, 64]], bass: [45, 41, 43, 40], style: 'funk', key: [0, 2, 3, 5, 7, 8, 10], root: 57 },
-};
+// ---------- Sample bank (CC0 recordings, see public/audio/CREDITS.txt) ----------
+const bank = { buf: null, map: null, raw: null, loading: false };
+const lastVariant = {};
+async function fetchBank() {
+  if (bank.raw || bank.loading) return;
+  bank.loading = true;
+  try {
+    const [j, b] = await Promise.all([fetch('audio/sfx.json').then((r) => r.json()), fetch('audio/sfx.mp3').then((r) => r.arrayBuffer())]);
+    bank.map = j; bank.raw = b;
+    decodeBank();
+  } catch (e) { console.warn('sfx bank load failed', e); }
+  bank.loading = false;
+}
+function decodeBank() {
+  if (!ctx || !bank.raw || bank.buf) return;
+  const raw = bank.raw; bank.raw = 'decoding';
+  const done = (buf) => { bank.buf = buf; };
+  try {
+    const p = ctx.decodeAudioData(raw.slice(0), done, () => { bank.raw = raw; });
+    if (p && p.catch) p.catch(() => { bank.raw = raw; });
+  } catch { bank.raw = raw; }
+}
+function playSample(name, o, t) {
+  const v = bank.map && bank.map[name];
+  if (!bank.buf || !v || !v.length) return false;
+  let i = Math.floor(Math.random() * v.length);
+  if (v.length > 1 && i === lastVariant[name]) i = (i + 1) % v.length;
+  lastVariant[name] = i;
+  const [off, dur] = v[i];
+  const src = ctx.createBufferSource();
+  src.buffer = bank.buf;
+  src.playbackRate.value = o.rate;
+  const g = ctx.createGain(); g.gain.value = o.vol;
+  src.connect(g); g.connect(o.out);
+  src.start(t, off, dur + 0.02);
+  return true;
+}
+
+// ---------- Music: streamed CC0 tracks with a "critical patient" low-pass ----------
 const music = {
-  track: null, timer: null, step: 0, next: 0, intensity: 0, melody: null, bar: 0, gainNode: null,
+  el: null, node: null, gain: null, lp: null, name: null, want: null, intensity: 0,
+  ensure() {
+    if (this.el || !ctx) return !!this.el;
+    try {
+      const el = document.createElement('audio');
+      el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous';
+      this.el = el;
+      this.node = ctx.createMediaElementSource(el);
+      this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 20000; this.lp.Q.value = 0.7;
+      this.gain = ctx.createGain(); this.gain.gain.value = 0;
+      this.node.connect(this.lp); this.lp.connect(this.gain); this.gain.connect(musicBus);
+    } catch (e) { console.warn('music init failed', e); this.el = null; }
+    return !!this.el;
+  },
   play(name) {
-    if (!ctx) { this.pending = name; return; }
-    if (this.track === TRACKS[name]) return;
-    this.stop(true);
-    this.track = TRACKS[name];
-    if (!this.track) return;
+    this.want = name;
+    if (!ctx) return;
+    if (!this.ensure()) return;
+    if (this.name === name && !this.el.paused) return;
     this.name = name;
-    this.gainNode = ctx.createGain(); this.gainNode.gain.value = 0; this.gainNode.connect(musicBus);
-    this.gainNode.gain.setTargetAtTime(1, ctx.currentTime, 0.6);
-    const rs = ctx.createGain(); rs.gain.value = 0.22; this.gainNode.connect(rs); rs.connect(reverbSend);
-    this.step = 0; this.next = ctx.currentTime + 0.1;
-    this.melody = this.makeMelody();
-    this.timer = setInterval(() => this.tick(), 25);
+    const t = ctx.currentTime;
+    this.gain.gain.cancelScheduledValues(t);
+    this.gain.gain.setTargetAtTime(0, t, 0.12);
+    clearTimeout(this._sw);
+    this._sw = setTimeout(() => {
+      if (this.name !== name) return;
+      this.el.src = `audio/music/${name}.mp3`;
+      const p = this.el.play();
+      if (p && p.catch) p.catch(() => {});
+      this.gain.gain.setTargetAtTime(1, ctx.currentTime, 0.5);
+    }, 380);
   },
-  stop(fast = false) {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
-    if (this.gainNode && ctx) {
-      const g = this.gainNode; g.gain.setTargetAtTime(0, ctx.currentTime, fast ? 0.08 : 0.4);
-      setTimeout(() => g.disconnect(), 2500);
-    }
-    this.gainNode = null; this.track = null; this.name = null;
+  stop() { this.want = null; this.name = null; if (this.gain && ctx) this.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.2); setTimeout(() => { if (!this.name && this.el) this.el.pause(); }, 900); },
+  setIntensity(v) {
+    this.intensity = v;
+    if (!this.lp || !ctx) return;
+    const f = v > 0.05 ? 20000 * Math.pow(900 / 20000, Math.min(1, v)) : 20000;
+    this.lp.frequency.setTargetAtTime(f, ctx.currentTime, 0.4);
   },
-  makeMelody() {
-    // 2 bars x 16 steps of scale degrees (or -1 rest), regenerated every 8 bars for variety
-    const m = [];
-    for (let i = 0; i < 32; i++) {
-      const strong = i % 4 === 0;
-      m.push(Math.random() < (strong ? 0.55 : 0.28) ? Math.floor(rand(0, 7)) + (Math.random() < 0.25 ? 7 : 0) : -1);
-    }
-    return m;
-  },
-  tick() {
-    const tr = this.track; if (!tr || !ctx) return;
-    const spb = 60 / tr.bpm / 4;
-    while (this.next < ctx.currentTime + 0.15) {
-      const s = this.step % 16;
-      const swing = s % 2 === 1 ? (tr.swing - 0.5) * spb * 2 : 0;
-      this.schedule(this.step, this.next + swing);
-      this.next += spb;
-      this.step++;
-      if (this.step % 128 === 0) this.melody = this.makeMelody();
-    }
-  },
-  schedule(step, t) {
-    const tr = this.track; const o = this.gainNode; if (!o) return;
-    const s = step % 16; const bar = Math.floor(step / 16) % 4;
-    const chord = tr.chords[bar]; const bass = tr.bass[bar];
-    const I = this.intensity;
-    // drums
-    if (tr.style === 'bossa') {
-      if (s === 0 || s === 6 || s === 8 || s === 14) kick(t, o, 0.5);
-      if ([3, 6, 10, 12].includes(s)) rim(t, o, 0.25);
-      if (s % 2 === 0) hat(t, o, 0.06);
-    } else if (tr.style === 'funk') {
-      if (s === 0 || s === 7 || s === 10) kick(t, o, 0.7);
-      if (s === 4 || s === 12) snare(t, o, 0.35);
-      if (s % 2 === 0 || I > 0.5) hat(t, o, s % 4 === 2 ? 0.09 : 0.05);
-      if (I > 0.6 && s === 15) snare(t, o, 0.15);
-    } else {
-      if (s === 0 || s === 10) kick(t, o, 0.6);
-      if (s === 8) snare(t, o, 0.2);
-      if (s % 4 === 2) hat(t, o, 0.05);
-    }
-    // bass
-    const bpat = tr.style === 'bossa' ? { 0: 0, 6: 7, 8: 7, 14: 0 } : tr.style === 'funk' ? { 0: 0, 3: 12, 6: 0, 7: 7, 10: 0, 12: 10, 14: 12 } : { 0: 0, 8: 7, 12: 0 };
-    if (bpat[s] !== undefined) bassNote(t, o, NOTE(bass + bpat[s]), 60 / tr.bpm / 4 * 1.6);
-    // keys comping
-    const comp = tr.style === 'bossa' ? [2, 5, 10, 13] : tr.style === 'funk' ? [2, 6, 11, 14] : [0];
-    if (comp.includes(s)) for (const n of chord) keys(t, o, NOTE(n), tr.style === 'dark' ? 1.8 : 0.32, tr.style === 'dark' ? 0.05 : 0.07);
-    // melody (pluck)
-    const mi = this.melody[(step % 32)];
-    if (mi >= 0 && (tr.style !== 'dark' || s % 2 === 0)) {
-      const deg = tr.key[mi % 7] + (mi >= 7 ? 12 : 0);
-      pluck(t, o, NOTE(tr.root + 12 + deg), 0.11);
-    }
-    // tension layer
-    if (I > 0.35 && s % 2 === 0) pulse(t, o, NOTE(chord[0] + 12), 0.04 * I);
-    if (I > 0.7 && s === 0) pad(t, o, chord.map((n) => NOTE(n)), 60 / tr.bpm * 4, 0.05 * I);
-  },
+  pause() { if (this.el && !this.el.paused) this.el.pause(); },
+  resume() { if (this.el && this.name && this.el.paused) { const p = this.el.play(); if (p && p.catch) p.catch(() => {}); } },
 };
-function kick(t, o, v) { const g = envGain(o, t, 0.002, 0.25, v); osc('sine', 150, t, 0.3, g, 42, 0.12); }
-function snare(t, o, v) { const g = envGain(o, t, 0.001, 0.16, v); noise(t, 0.18, g, { type: 'bandpass', f: 1900, q: 0.7 }); const g2 = envGain(o, t, 0.001, 0.08, v * 0.5); osc('triangle', 210, t, 0.1, g2, 160); }
-function hat(t, o, v) { const g = envGain(o, t, 0.001, 0.04, v); noise(t, 0.05, g, { type: 'highpass', f: 7500 }); }
-function rim(t, o, v) { const g = envGain(o, t, 0.001, 0.03, v); osc('square', 1700, t, 0.035, g); }
-function bassNote(t, o, f, d) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; const g = envGain(o, t, 0.005, d, 0.38); lp.connect(g); osc('triangle', f, t, d + 0.05, lp); osc('sine', f / 2, t, d + 0.05, lp); }
-function keys(t, o, f, d, v) {
-  const car = ctx.createOscillator(); car.type = 'sine'; car.frequency.value = f;
-  const mod = ctx.createOscillator(); mod.type = 'sine'; mod.frequency.value = f * 1.0;
-  const mg = ctx.createGain(); mg.gain.setValueAtTime(f * 1.4, t); mg.gain.exponentialRampToValueAtTime(f * 0.1, t + d);
-  mod.connect(mg); mg.connect(car.frequency);
-  const g = envGain(o, t, 0.004, d, v); car.connect(g);
-  car.start(t); mod.start(t); car.stop(t + d + 0.1); mod.stop(t + d + 0.1);
-}
-function pluck(t, o, f, v) { const g = envGain(o, t, 0.002, 0.22, v); osc('sine', f, t, 0.25, g); const g2 = envGain(o, t, 0.001, 0.06, v * 0.4); osc('sine', f * 4, t, 0.07, g2); }
-function pulse(t, o, f, v) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; const g = envGain(o, t, 0.003, 0.09, v); lp.connect(g); osc('square', f, t, 0.1, lp); }
-function pad(t, o, fs, d, v) {
-  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100;
-  const g = envGain(o, t, d * 0.4, d * 0.6, v); lp.connect(g);
-  for (const f of fs) { osc('sawtooth', f, t, d, lp); osc('sawtooth', f * 1.007, t, d, lp); }
-}
 
 // ---------- public API ----------
 export const Audio = {
   get ready() { return !!ctx; },
+  get bankReady() { return !!(bank.buf && bank.buf.duration); },
+  get musicState() { return music.el ? { src: music.el.currentSrc.split('/').pop(), paused: music.el.paused, t: music.el.currentTime } : null; },
+  preload() { fetchBank(); },
   unlock() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); music.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
     master = ctx.createGain();
     comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
+    comp.threshold.value = -12; comp.knee.value = 8; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.2;
     master.connect(comp); comp.connect(ctx.destination);
     sfxBus = ctx.createGain(); sfxBus.connect(master);
     musicBus = ctx.createGain(); musicBus.connect(master);
     reverb = ctx.createConvolver();
     noiseBuf = makeNoise(2.5); pinkBuf = makeNoise(2.5, true);
-    reverb.buffer = makeIR(1.6, 3.2);
+    reverb.buffer = makeIR(1.1, 3.5);
     reverbSend = ctx.createGain(); reverbSend.gain.value = 1; reverbSend.connect(reverb);
-    const rg = ctx.createGain(); rg.gain.value = 0.5; reverb.connect(rg); rg.connect(master);
+    const rg = ctx.createGain(); rg.gain.value = 0.25; reverb.connect(rg); rg.connect(master);
     applyVolumes();
-    if (music.pending) { const p = music.pending; music.pending = null; music.play(p); }
+    fetchBank(); decodeBank();
+    if (music.want) music.play(music.want);
   },
-  suspend() { if (ctx && ctx.state === 'running') ctx.suspend(); },
-  resume() { if (ctx && ctx.state !== 'running') ctx.resume(); },
+  suspend() { if (ctx && ctx.state === 'running') ctx.suspend(); music.pause(); },
+  resume() { if (ctx && ctx.state !== 'running') ctx.resume(); music.resume(); },
   setVolumes(m, mu, s) { vol.master = m; vol.music = mu; vol.sfx = s; applyVolumes(); },
-  setMute(flag, on) { muteFlags[flag] = !!on; applyVolumes(); },
+  setMute(flag, on) { muteFlags[flag] = !!on; applyVolumes(); if (muteFlags.ad) music.pause(); else if (!on) music.resume(); },
   get muted() { return muteFlags.sdk || muteFlags.ad || muteFlags.user; },
   play(name, opts = {}) {
     if (!ctx || ctx.state !== 'running') return;
-    const r = R[name]; if (!r) return;
     const now = ctx.currentTime;
-    const throttle = opts.throttle ?? 0.03;
+    const throttle = opts.throttle ?? 0.035;
     if (lastPlay[name] && now - lastPlay[name] < throttle) return;
     lastPlay[name] = now;
-    const pan = opts.x !== undefined ? clamp(opts.x / 14, -1, 1) * 0.75 : 0;
-    const o = out(pan, opts.reverb ?? 0.12);
-    o.gain.value = 1;
-    const p = { v: opts.vol ?? 1, pitch: (opts.pitch ?? 1) * (opts.vary === false ? 1 : rand(0.93, 1.07)), len: opts.len ?? 1, n: opts.n, vowel: opts.vowel, pitchHz: opts.pitchHz };
-    try { r(now + (opts.delay || 0), o, p); } catch (e) { /* ignore */ }
-    setTimeout(() => { try { o.disconnect(); } catch { /* */ } }, 4000);
+    const pan = opts.x !== undefined ? clamp(opts.x / 14, -1, 1) * 0.7 : 0;
+    const o = out(pan, opts.reverb ?? 0.08);
+    const pitchHz = opts.pitchHz;
+    const basePitch = (opts.pitch ?? 1) * (pitchHz ? pitchHz / 150 : 1);
+    const rate = basePitch * (opts.vary === false ? 1 : rand(0.92, 1.08));
+    const t = now + (opts.delay || 0);
+    let ok = false;
+    try {
+      if (name === 'combo') ok = playSample('combo', { out: o, vol: (opts.vol ?? 1), rate: Math.pow(2, Math.min(9, opts.n || 1) / 12) }, t);
+      else if (name === 'voice') ok = playSample('mumble', { out: o, vol: 0.6 * (opts.vol ?? 1), rate: rate * 1.5 }, t);
+      else ok = playSample(name, { out: o, vol: opts.vol ?? 1, rate }, t);
+      if (!ok && R[name]) R[name](t, o, { v: (opts.vol ?? 1) * 0.8, pitch: rate, len: opts.len ?? 1, n: opts.n, vowel: opts.vowel, pitchHz });
+    } catch (e) { /* ignore */ }
+    setTimeout(() => { try { o.disconnect(); } catch { /* */ } }, 6000);
   },
   loop(kind, x = 0) {
     if (!ctx) return { set() {}, param() {}, stop() {} };
-    return makeLoop(kind, clamp(x / 14, -1, 1) * 0.6);
+    const sample = kind === 'saw' || kind === 'drill' ? 'saw_loop' : kind === 'laser' ? 'spark_loop' : null;
+    const v = sample && bank.buf && bank.map && bank.map[sample] && bank.map[sample][0];
+    if (!v) return makeLoop(kind, clamp(x / 14, -1, 1) * 0.6);
+    const o = out(clamp(x / 14, -1, 1) * 0.6, 0.05);
+    const g = ctx.createGain(); g.gain.value = 0; g.connect(o);
+    const src = ctx.createBufferSource();
+    src.buffer = bank.buf; src.loop = true; src.loopStart = v[0] + 0.03; src.loopEnd = v[0] + v[1] - 0.03;
+    const baseRate = kind === 'drill' ? 1.8 : kind === 'laser' ? 1.3 : 1;
+    src.playbackRate.value = baseRate;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = kind === 'drill' ? 500 : 120;
+    src.connect(hp); hp.connect(g);
+    src.start(ctx.currentTime, v[0] + 0.03);
+    let hum = null;
+    if (kind === 'laser') hum = makeLoop('laser', 0);
+    return {
+      set(level, time = 0.05) { g.gain.setTargetAtTime(level * 2.2, ctx.currentTime, time); if (hum) hum.set(level * 0.5, time); },
+      param(name, val, time = 0.05) {
+        if (name === 'grind') { src.playbackRate.setTargetAtTime(baseRate * (1 - val * 0.18), ctx.currentTime, 0.08); hp.frequency.setTargetAtTime((kind === 'drill' ? 500 : 120) + val * 600, ctx.currentTime, 0.08); }
+      },
+      stop() { g.gain.setTargetAtTime(0, ctx.currentTime, 0.05); try { src.stop(ctx.currentTime + 0.3); } catch { /* */ } if (hum) hum.stop(); setTimeout(() => { try { o.disconnect(); } catch { /* */ } }, 800); },
+    };
   },
-  // speak a line with gibberish voice: one syllable every ~2 letters
-  speak(text, pitchHz = 200) {
-    if (!ctx) return;
-    const words = text.replace(/[^a-zA-Z ]/g, '').split(' ').filter(Boolean).slice(0, 14);
-    let t = 0;
-    for (const w of words) {
-      const syl = Math.max(1, Math.round(w.length / 2.5));
-      for (let i = 0; i < syl; i++) {
-        const v = w[Math.min(w.length - 1, i * 2)].toLowerCase();
-        const vowel = 'aeiou'.includes(v) ? v : choice(['a', 'e', 'o', 'ae', 'i']);
-        this.play('voice', { delay: t, pitchHz: pitchHz * rand(0.9, 1.15), vowel, throttle: 0, vol: 0.8 });
-        t += 0.085;
-      }
-      t += 0.05;
-    }
-  },
+  // the Chief no longer "talks" in synth gibberish: a soft paper/pop tick accompanies her lines
+  speak() { this.play('pop', { vol: 0.35, throttle: 0.3 }); },
   music: {
     play: (n) => music.play(n),
     stop: () => music.stop(),
-    setIntensity: (v) => { music.intensity = clamp(v, 0, 1); },
+    setIntensity: (v) => music.setIntensity(clamp(v, 0, 1)),
     get name() { return music.name; },
   },
 };
