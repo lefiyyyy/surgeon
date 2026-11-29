@@ -308,6 +308,8 @@ export class UI {
     });
     this.mount('hud', el);
     if (tut) el.classList.add('tut-on');
+    // head operations keep their tools on the stand at the top of the view: banners go to the bottom
+    if (level.def && level.def.camera === 'head') el.classList.add('cam-head');
     const ob = el.querySelector('.objectives');
     if (Input.touchMode) ob.classList.add('collapsed');
     ob.addEventListener('click', () => { if (Input.touchMode) ob.classList.toggle('collapsed'); });

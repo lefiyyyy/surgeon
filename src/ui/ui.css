@@ -178,6 +178,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #120f17; -we
 .tut .step { font-family: 'Nunito', sans-serif; font-weight: 800; color: var(--mustard); font-size: .8em; text-transform: uppercase; letter-spacing: .08em; }
 .tut svg { width: 3em; height: 3em; flex: none; }
 .tut.coach { border-color: var(--coral) !important; }
+.hud.cam-head .tut { top: auto; bottom: calc(4.2em + var(--sb, 0px)); }
 .tut.coach .step { color: var(--coral); }
 .tut.out { opacity: 0; transition: opacity .25s; }
 .tut .prog { height: .4em; background: rgba(29, 20, 36, .15); border-radius: 1em; overflow: hidden; margin-top: .3em; }

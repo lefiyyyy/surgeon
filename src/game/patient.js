@@ -833,7 +833,8 @@ export class Patient {
   heal(amount) { this.blood = Math.min(this.maxBlood, this.blood + amount); }
   nearestWound(pos, maxD = 1.2) {
     let best = null, bd = maxD;
-    for (const w of this.wounds) { if (w.life <= 0 || w.stapled) continue; const d = w.pos.distanceTo(pos); if (d < bd) { bd = d; best = w; } }
+    // the open incision is closed by sewing, not stapling
+    for (const w of this.wounds) { if (w.life <= 0 || w.stapled || w.kind === 'incision') continue; const d = w.pos.distanceTo(pos); if (d < bd) { bd = d; best = w; } }
     return best;
   }
   get heartMissing() {
