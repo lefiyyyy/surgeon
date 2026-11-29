@@ -70,6 +70,7 @@ export class Seam {
   workAt(tip, prev, r, amount = 1) {
     if (!this.active || this.done) return 0;
     if (tip.y > TOP + 2.2) return 0;
+    if (this.lid.id === 'skull') r *= 1.25; // stitches around a round head are harder to reach
     let hits = 0;
     for (const p of this.pts) {
       if (p.done) continue;
