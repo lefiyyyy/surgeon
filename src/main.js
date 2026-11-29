@@ -16,7 +16,7 @@ import { LEVELS, WARDS, rushLevelDef, rushPatient, dailyChallenge, levelIndex } 
 import { rankFor, checkAchievements, completionPct, isUnlocked, nextLevel, DAILY_REWARDS } from './game/progression.js';
 import { UI } from './ui/ui.js';
 
-const FIXED = 1 / 120;
+let FIXED = 1 / 120;
 const bootbar = document.getElementById('bootbar');
 const setBoot = (p) => { if (bootbar) bootbar.style.width = Math.round(p * 100) + '%'; };
 
@@ -309,8 +309,10 @@ class Game {
       if (this.state === 'menu') this.menuCursor(dtReal);
       this.acc += dt;
       let n = 0;
-      while (this.acc >= FIXED && n < 8) { L.fixedUpdate(FIXED); this.ph.world.step(FIXED); this.acc -= FIXED; n++; }
-      if (n >= 8) this.acc = 0;
+      const maxSteps = Input.touchMode ? 4 : 8;
+      if (Input.touchMode) FIXED = 1 / 90; // lighter physics on phones (still a fixed step: same behaviour at any refresh rate)
+      while (this.acc >= FIXED && n < maxSteps) { L.fixedUpdate(FIXED); this.ph.world.step(FIXED); this.acc -= FIXED; n++; }
+      if (n >= maxSteps) this.acc = 0;
       L.update(dt, clamp(this.acc / FIXED, 0, 1));
       if (this.state === 'play') this.ui.updateHUD(L, dtReal);
     }
@@ -322,9 +324,9 @@ class Game {
     // auto quality
     if (this.autoQ && this.state === 'play') {
       this.fpsT += dtReal; this.fpsN++;
-      if (this.fpsT > 4) {
+      if (this.fpsT > (Input.touchMode ? 2.5 : 4)) {
         const fps = this.fpsN / this.fpsT; this.fpsT = 0; this.fpsN = 0;
-        if (fps < 38 && this.renderer.quality !== 'low') { this.autoPicked = this.renderer.quality === 'high' ? 'medium' : 'low'; this.renderer.setQuality(this.autoPicked); this.qLocked = true; }
+        if (fps < (Input.touchMode ? 45 : 38) && this.renderer.quality !== 'low') { this.autoPicked = this.renderer.quality === 'high' ? 'medium' : 'low'; this.renderer.setQuality(this.autoPicked); this.qLocked = true; }
         else if (fps > 57 && this.renderer.quality === 'low' && !this.qLocked) { this.autoPicked = 'medium'; this.renderer.setQuality('medium'); this.qLocked = true; }
       }
     }

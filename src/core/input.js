@@ -128,80 +128,59 @@ export const Input = {
   },
 
   // ---- touch controls (enabled from SDK systemInfo; without the SDK: coarse pointer or first real touch) ----
-  unlatchGrab() { this.grabLatched = false; this.touch.grab = false; const b = this.touchPad && this.touchPad.querySelector('.tp-grab'); if (b) b.classList.remove('on'); },
-  setGrabLabel(holding) { const b = this.touchPad && this.touchPad.querySelector('.tp-grab'); if (b && b.dataset.label !== String(holding)) { b.dataset.label = String(holding); b.textContent = holding ? 'DROP' : 'GRAB'; } },
   haptic(ms = 12) { if (this.touchMode && navigator.vibrate) { try { navigator.vibrate(ms); } catch { /* not allowed */ } } },
   enableTouch(root) {
     if (this.touchMode) return;
     this.touchMode = true;
     document.body.classList.add('touch');
+    // direct touch: the hand goes where your finger is; touching an object picks it up,
+    // lifting the finger puts it down (or throws it). Only USE + wrist rotation are buttons.
     const pad = document.createElement('div');
     pad.className = 'touch-pad';
     pad.innerHTML = `
       <div class="tp-left">
-        <button data-k="up" class="tp-s" aria-label="Lift hand">▲<small>LIFT</small></button>
         <div class="tp-row"><button data-k="rotL" class="tp-s" aria-label="Rotate left">⟲</button><button data-k="rotR" class="tp-s" aria-label="Rotate right">⟳</button></div>
       </div>
-      <div class="tp-right">
-        <button data-k="use" class="tp-use">USE</button>
-        <button data-k="down" class="tp-down">PRESS</button>
-        <button data-k="grab" class="tp-grab">GRAB</button>
-      </div>`;
+      <div class="tp-right"><button data-k="use" class="tp-use">USE</button></div>`;
     root.appendChild(pad);
     this.touchPad = pad;
     for (const b of pad.querySelectorAll('button')) {
       const k = b.dataset.k;
-      const on = (e) => {
-        e.preventDefault(); e.stopPropagation();
-        if (k === 'grab') {
-          // tap toggles (grab / drop), a long press works like holding the mouse button
-          if (this.grabLatched) { this.unlatchGrab(); b.dataset.release = '1'; return; }
-          b.dataset.release = ''; this.grabT0 = e.timeStamp || performance.now();
-          this.touch.grab = true; b.classList.add('on');
-          this.mouse.leftPressed = true; this.haptic(10);
-          return;
-        }
-        if (this.touch[k]) return;
-        this.touch[k] = true; b.classList.add('on');
-        if (k === 'use') pressed.add('Space');
-      };
-      const off = (e) => {
-        e.preventDefault(); e.stopPropagation();
-        if (k === 'grab') {
-          if (b.dataset.release) { b.dataset.release = ''; return; }
-          if ((e.timeStamp || performance.now()) - (this.grabT0 || 0) < 320) { this.grabLatched = true; return; }
-          this.touch.grab = false; b.classList.remove('on'); return;
-        }
-        this.touch[k] = false; b.classList.remove('on');
-      };
+      const on = (e) => { e.preventDefault(); e.stopPropagation(); if (this.touch[k]) return; this.touch[k] = true; b.classList.add('on'); if (k === 'use') { pressed.add('Space'); this.haptic(8); } };
+      const off = (e) => { e.preventDefault(); e.stopPropagation(); this.touch[k] = false; b.classList.remove('on'); };
       b.addEventListener('touchstart', on, { passive: false });
       b.addEventListener('touchend', off, { passive: false });
       b.addEventListener('touchcancel', off, { passive: false });
       b.addEventListener('contextmenu', (e) => e.preventDefault());
     }
-    // one finger anywhere on the game moves the hand (relative, like a trackpad: precise on small screens)
-    const drag = new Map();
+    let finger = null;
+    const setCursor = (t) => {
+      const r = this.el.getBoundingClientRect();
+      if (!r.width) return;
+      const nx = clamp(((t.clientX - r.left) / r.width) * 2 - 1, -1, 1);
+      const ny = clamp(-(((t.clientY - r.top) / r.height) * 2 - 1), -1, 1);
+      this.travel += Math.hypot(nx - this.cursor.x, ny - this.cursor.y);
+      this.cursor.x = nx; this.cursor.y = ny;
+    };
     const start = (e) => {
-      if (e.target.closest && e.target.closest('.touch-pad button, .hudbtns, .btn, .screen:not(.hud)')) return;
-      for (const t of e.changedTouches) drag.set(t.identifier, { x: t.clientX, y: t.clientY });
-      if (this.wantLock) e.preventDefault();
+      if (!this.wantLock) return;
+      if (e.target.closest && e.target.closest('.touch-pad button, .hudbtns, .btn, .tskip, .objectives, .screen:not(.hud)')) return;
+      e.preventDefault();
+      if (finger !== null) return;
+      const t = e.changedTouches[0];
+      finger = t.identifier;
+      setCursor(t);
+      // pick up whatever is under the finger
+      this.touch.grab = true; this.mouse.leftPressed = true;
     };
     const move = (e) => {
-      if (!drag.size) return;
-      if (this.wantLock) e.preventDefault();
-      const r = this.el.getBoundingClientRect();
-      const k = 2.1 * this.sens * (r.width < 700 ? 1.15 : 1);
-      for (const t of e.changedTouches) {
-        const d = drag.get(t.identifier);
-        if (!d) continue;
-        const nx = clamp(this.cursor.x + ((t.clientX - d.x) * k) / r.width, -1, 1);
-        const ny = clamp(this.cursor.y - ((t.clientY - d.y) * k) / r.height, -1, 1);
-        this.travel += Math.hypot(nx - this.cursor.x, ny - this.cursor.y);
-        this.cursor.x = nx; this.cursor.y = ny;
-        d.x = t.clientX; d.y = t.clientY;
-      }
+      if (finger === null) return;
+      e.preventDefault();
+      for (const t of e.changedTouches) if (t.identifier === finger) setCursor(t);
     };
-    const end = (e) => { for (const t of e.changedTouches) drag.delete(t.identifier); };
+    const end = (e) => {
+      for (const t of e.changedTouches) if (t.identifier === finger) { finger = null; this.touch.grab = false; }
+    };
     window.addEventListener('touchstart', start, { passive: false });
     window.addEventListener('touchmove', move, { passive: false });
     window.addEventListener('touchend', end, { passive: true });

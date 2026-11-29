@@ -24,7 +24,7 @@ Upload `release/butterfingers-md.zip` (or the `dist/` folder) in the CrazyGames 
 
 ## Controls (shown in-game, layout-aware labels)
 
-Phones and tablets get dedicated touch controls: drag anywhere to move the hand, with big GRAB / PRESS / USE buttons under the right thumb and LIFT / rotate buttons on the left edge. Grabs and bone cracks vibrate. The tutorial and hints use touch wording, a rotate-to-landscape screen appears in portrait, and the layout respects notches and safe areas.
+Phones and tablets use direct touch: the hand goes where your finger is, touching an object picks it up, and lifting your finger puts it down (flick to throw). Only a big USE button (hammer, saw, drill, stapler, defibrillator, laser) and two wrist-rotation buttons remain. The tutorial and hints use touch wording, a rotate-to-landscape screen appears in portrait, and the layout respects notches and safe areas.
 
 | Action | Mouse / keyboard | Touch (mobile/tablet) |
 |---|---|---|

@@ -259,14 +259,12 @@ input[type=range] { width: 100%; accent-color: var(--coral); }
 .touch-pad button { pointer-events: auto; font-family: 'Lilita One', sans-serif; color: var(--ink); border: 3px solid var(--ink); border-radius: 50%; background: rgba(246, 239, 225, .88); box-shadow: 0 4px 0 var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; touch-action: none; -webkit-user-select: none; user-select: none; padding: 0; }
 .touch-pad button small { font-size: 10px; letter-spacing: .05em; margin-top: 2px; }
 .touch-pad button.on { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); filter: brightness(1.12); }
-.tp-left { position: absolute; left: calc(12px + var(--sl)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.tp-left { position: absolute; left: calc(12px + var(--sl)); bottom: calc(44px + var(--sb)); display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .tp-row { display: flex; gap: 8px; }
 .tp-s { width: 54px; height: 54px; font-size: 20px; }
-.tp-right { position: absolute; right: calc(14px + var(--sr)); bottom: calc(14px + var(--sb)); width: 196px; height: 196px; }
-.tp-grab { position: absolute; right: 0; bottom: 0; width: 104px; height: 104px; font-size: 20px; background: var(--mustard) !important; }
-.tp-down { position: absolute; right: 116px; bottom: 6px; width: 76px; height: 76px; font-size: 15px; background: var(--pink) !important; }
-.tp-use { position: absolute; right: 18px; bottom: 116px; width: 76px; height: 76px; font-size: 17px; background: var(--mint) !important; }
-.tp-grab.on { background: #ffe08a !important; }
+.tp-right { position: absolute; right: calc(16px + var(--sr)); bottom: calc(16px + var(--sb)); }
+.tp-right .tp-use { position: static; width: 96px; height: 96px; font-size: 20px; }
+.tp-use { background: var(--mint) !important; }
 body.touch .hint { bottom: calc(10px + var(--sb)); max-width: 42vw; font-size: .85em; line-height: 1.5; }
 body.touch .hud .objectives { left: calc(1vw + var(--sl)); width: clamp(150px, 24vw, 280px); font-size: .82em; }
 body.touch .monitor { right: calc(1vw + var(--sr)); width: clamp(150px, 22vw, 280px); }
@@ -290,7 +288,7 @@ body.touch .hud .hudbtns { top: calc(96px + var(--st)); bottom: auto; right: cal
 body.touch .hud .hudbtns .btn { font-size: 12px; padding: 6px 10px; box-shadow: 0 2px 0 var(--ink); }
 body.touch .hint { font-size: .72em; padding: .25em .8em; max-width: 38vw; opacity: .9; }
 .touch-pad { opacity: .92; }
-.tp-grab { font-size: 18px !important; }
+
 body.touch .tut .txt { font-size: 1.05em; }
 body.touch #game canvas { cursor: default; }
 .rotate-ov { display: none; position: fixed; inset: 0; z-index: 60; background: radial-gradient(ellipse at 50% 40%, #23413d, #120f17 75%); color: var(--paper); flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 24px; pointer-events: auto; font-family: 'Nunito', sans-serif; }

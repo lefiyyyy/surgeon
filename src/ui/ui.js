@@ -325,7 +325,7 @@ export class UI {
     if (!st) { this.hud.tut.remove(); this.hud.tut = null; this.hud.el.classList.remove('tut-on'); Save.data.tutorialDone = true; Save.save(); return; }
     const touch = Input.touchMode && st.ttext;
     const txt = touch
-      ? esc(st.ttext).replace('GRAB', '<span class="key s">GRAB</span>').replace('DROP', '<span class="key s">DROP</span>').replace('PRESS', '<span class="key r">PRESS</span>')
+      ? esc(st.ttext)
       : st.text.replace('LEFT CLICK', `<span class="key m">LEFT CLICK</span>`).replace('RIGHT CLICK', `<span class="key r">RIGHT CLICK</span>`).replace('SHIFT', keyHTML('ShiftLeft'));
     this.hud.tut.innerHTML = `${touch ? ICON.finger : ICON[st.icon] || ICON.mouse}<div class="tbody"><div class="step">Step ${T.i + 1} / ${T.steps.length} <button class="tskip" data-a="skip">Skip tutorial</button></div><div class="txt">${txt}</div>${st.progress ? '<div class="prog"><i style="width:0%"></i></div>' : ''}</div>`;
     this.hud.tut.style.animation = 'none'; void this.hud.tut.offsetWidth; this.hud.tut.style.animation = '';
@@ -401,17 +401,16 @@ export class UI {
   }
 
   touchHint(level, hand, tool) {
-    const G = '<span class="key s">GRAB</span>', D = '<span class="key s">DROP</span>', U = '<span class="key m">USE</span>';
-    if (hand.anchor) return `Keep dragging to rip it! Tap ${D} to stop`;
+    const U = '<span class="key m">USE</span>';
+    if (hand.anchor) return 'Keep dragging to rip it! Lift your finger to stop';
     if (tool) {
       const nm = TOOL_NAMES[tool.type];
       const m = { scalpel: 'drag along the dotted line', laser: `hold ${U} to fire`, saw: `hold ${U} and touch the ribs`, hammer: `tap ${U} to swing`, drill: `hold ${U} on a screw`, stapler: `tap ${U} on a bleeding spot`, defib: `tap ${U} on the chest` };
-      const syr = tool.empty ? 'Empty! Throw it in the bin.' : 'move over the patient to inject';
-      return `${nm}: ${tool.type.startsWith('syringe') ? syr : m[tool.type] || ''} · ${D} to put down`;
+      const syr = tool.empty ? 'Empty! Drag it to the bin.' : 'touch the patient to inject';
+      return `${nm}: ${tool.type.startsWith('syringe') ? syr : m[tool.type] || ''} · lift finger to put down`;
     }
-    if (hand.held) return `Drag it where you want, tap ${D} to let go`;
-    if (hand.candidate) { const c = hand.candidate; const nm = c.ent ? c.ent.name : 'it (rip by hand!)'; return `Tap ${G} to grab <b>${esc(nm)}</b>`; }
-    return `Drag to move · ${G} grab · ${U} tool`;
+    if (hand.held) return 'Drag it where you want, lift your finger to let go';
+    return 'Touch an object to pick it up · drag to move';
   }
   onTouchMode() { this.hudCache.hint = null; if (this.game.level && this.game.level.tutorial) this.tutorialStep(this.game.level.tutorial); }
 

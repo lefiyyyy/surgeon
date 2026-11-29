@@ -224,11 +224,7 @@ export class Hand {
     if (Input.gripPressed) { this.reachT = 0.35; if (!this.held) Audio.play('grab', { x: this.pos.x, vol: 0.5 }); }
     if (Input.grip) this.grip = Math.min(1, this.grip + dt * 9); else this.grip = Math.max(0, this.grip - dt * 9);
     this.reachT -= dt;
-    if (!this.held && Input.grip && this.reachT > 0) this.tryGrab();
-    if (Input.touchMode) {
-      if (Input.grabLatched && !this.held && this.reachT <= 0) Input.unlatchGrab();
-      Input.setGrabLabel(!!this.held);
-    }
+    if (!this.held && Input.grip && (this.reachT > 0 || (Input.touchMode && this.pointed))) this.tryGrab();
     if (this.held && !Input.grip) this.release();
     // anchor strain -> rips
     if (this.anchor) {
