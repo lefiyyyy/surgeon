@@ -132,7 +132,7 @@ Requirements below are from docs.crazygames.com (technical, gameplay, ads and qu
    - Desktop, with mobile optional (touch controls exist).
    - Turn on **Progress Save (Data module)**.
 3. Upload the covers from `covers/`.
-4. Record a 15–20 s preview video (landscape 16:9 and portrait 2:3) starting on the cover image. It can't be generated headlessly, so a quick screen capture of an operation works well.
+4. Upload the preview videos from `covers/`: `preview-landscape-1920x1080.mp4` and `preview-portrait-1080x1620.mp4`. Both are 19.5 s of real gameplay, open on the static cover, have no audio and no sped-up footage, and are under 30 MB each. `tools/preview-video/` re-records them after game updates.
 5. Test it in the CrazyGames Preview tool (QA environment).
 
 ## Project structure
@@ -146,5 +146,6 @@ src/game/               level.js (objectives, tutorial, scoring, complications),
                         hand.js (spring-damped hand + grabbing), items.js (organs, tools, props), room.js, fx.js, levels.js, progression.js
 src/ui/                 ui.js (all screens + HUD), ui.css
 scripts/zip.mjs         release packer (Node built-ins only)
-covers/                 store cover images
+covers/                 store cover images + hover preview videos
+tools/preview-video/    frame-exact gameplay recorder for the preview videos
 ```
