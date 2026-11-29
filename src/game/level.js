@@ -67,8 +67,12 @@ export class Level {
     this.hand.configure({ steady: this.upgrades.steady || 0, grip: this.upgrades.grip || 0, reflex: this.upgrades.reflex || 0, chaos: this.settings.chaos ?? 1, glove: opts.glove || 'classic', modifiers: this.modifiers });
     this.hand.setVisible(true);
     this.hand.enabled = true;
+    this.touchAssist = Input.touchMode && this.mode !== 'menu';
     this.buildPatient(def);
+    if (this.touchAssist) this.patient.bleedMul *= 0.65;
     this.buildTools(def, opts);
+    this.cam.zoomTarget = this.touchAssist ? 0.3 : 0;
+    this.cam.followAmt = this.touchAssist ? 0.22 : 0.12;
     this.objectives = this.makeObjectives(def);
     this.complications = (def.complications || []).map((c) => ({ ...c, fired: false }));
     this.activeComp = {};
@@ -303,13 +307,13 @@ export class Level {
     const newIn = () => !this.patient.slots.heart.empty && this.patient.slots.heart.occupant.cond === 'new';
     const steps = [
       { id: 'move', text: 'Move the MOUSE to move your hand', ttext: 'DRAG your finger anywhere to move the hand', icon: 'mouse', check: () => Input.travel - this.tutorial.travel0 > 1.6 || !!this.hand.held },
-      { id: 'scalpel', text: 'HOLD LEFT CLICK on the SCALPEL to pick it up', ttext: 'Move over the SCALPEL and HOLD the GRAB button', icon: 'lmb', target: () => this.findTool('scalpel'), check: () => (this.hand.heldTool && this.hand.heldTool.type === 'scalpel') || lidOpen() },
-      { id: 'cut', text: 'Hold RIGHT CLICK (or SHIFT) to press down, then trace the dotted line', ttext: 'Keep GRAB, hold PRESS and drag along the dotted line', icon: 'rmb', target: () => { const l = this.patient.lids.chest; if (!l || l.state !== 'closed') return null; const pt = l.points.find((p) => !p.done); return pt ? { worldPos: () => pt.pos } : this.lidCenter(l); }, check: lidOpen, progress: () => { const l = this.patient.lids.chest; return l ? 1 - l.remaining / l.points.length : 1; } },
-      { id: 'flap', text: 'Let go of the scalpel, grab the skin flap & toss it aside', ttext: 'Let go of GRAB, then GRAB the skin flap & toss it aside', icon: 'lmb', target: () => this.patient.lids.chest && this.patient.lids.chest.entity, check: (T) => { const e = this.patient.lids.chest && this.patient.lids.chest.entity; if (heartOut() || T.stepT > 25) return true; if (!e) return false; const p = e.worldPos(); return e.binned || e.dead || Math.abs(p.x + 1.45) > 3.2 || Math.abs(p.z) > 2.8 || p.y > 4.5; } },
-      { id: 'yank', text: 'Grab the sick heart and YANK it out!', ttext: 'GRAB the sick heart and drag hard to YANK it out!', icon: 'lmb', target: () => this.patient.slots.heart.occupant, check: heartOut },
-      { id: 'bin', text: 'Throw the old heart into the BIN', ttext: 'Drag fast toward the BIN and let go of GRAB', icon: 'throw', target: () => ({ worldPos: () => new THREE.Vector3(LAYOUT.bin.x, LAYOUT.bin.rim + 0.5, LAYOUT.bin.z) }), check: (T) => this.stats.organsBinned > 0 || T.stepT > 22 || newIn() || (this.hand.held && this.hand.held.cond === 'new') },
+      { id: 'scalpel', text: 'HOLD LEFT CLICK on the SCALPEL to pick it up', ttext: 'Move over the SCALPEL and tap GRAB', icon: 'lmb', target: () => this.findTool('scalpel'), check: () => (this.hand.heldTool && this.hand.heldTool.type === 'scalpel') || lidOpen() },
+      { id: 'cut', text: 'Hold RIGHT CLICK (or SHIFT) to press down, then trace the dotted line', ttext: 'Drag the scalpel along the dotted line', icon: 'rmb', target: () => { const l = this.patient.lids.chest; if (!l || l.state !== 'closed') return null; const pt = l.points.find((p) => !p.done); return pt ? { worldPos: () => pt.pos } : this.lidCenter(l); }, check: lidOpen, progress: () => { const l = this.patient.lids.chest; return l ? 1 - l.remaining / l.points.length : 1; } },
+      { id: 'flap', text: 'Let go of the scalpel, grab the skin flap & toss it aside', ttext: 'Tap DROP, then GRAB the skin flap and toss it aside', icon: 'lmb', target: () => this.patient.lids.chest && this.patient.lids.chest.entity, check: (T) => { const e = this.patient.lids.chest && this.patient.lids.chest.entity; if (heartOut() || T.stepT > 25) return true; if (!e) return false; const p = e.worldPos(); return e.binned || e.dead || Math.abs(p.x + 1.45) > 3.2 || Math.abs(p.z) > 2.8 || p.y > 4.5; } },
+      { id: 'yank', text: 'Grab the sick heart and YANK it out!', ttext: 'GRAB the sick heart and drag away to YANK it out!', icon: 'lmb', target: () => this.patient.slots.heart.occupant, check: heartOut },
+      { id: 'bin', text: 'Throw the old heart into the BIN', ttext: 'Drag it over the BIN and tap DROP', icon: 'throw', target: () => ({ worldPos: () => new THREE.Vector3(LAYOUT.bin.x, LAYOUT.bin.rim + 0.5, LAYOUT.bin.z) }), check: (T) => this.stats.organsBinned > 0 || T.stepT > 22 || newIn() || (this.hand.held && this.hand.held.cond === 'new') },
       { id: 'new', text: 'Grab the shiny NEW heart from the cooler', ttext: 'GRAB the shiny NEW heart from the cooler', icon: 'lmb', target: () => this.entities.find((e) => e.kind === 'organ' && e.cond === 'new' && !e.connected), check: () => (this.hand.held && this.hand.held.kind === 'organ' && this.hand.held.cond === 'new') || newIn() },
-      { id: 'place', text: 'Drop it into the empty chest!', ttext: 'Hold PRESS to lower it into the chest, then let go', icon: 'rmb', target: () => ({ worldPos: () => this.patient.slots.heart.pos }), check: newIn },
+      { id: 'place', text: 'Drop it into the empty chest!', ttext: 'Drag it over the empty chest and tap DROP', icon: 'rmb', target: () => ({ worldPos: () => this.patient.slots.heart.pos }), check: newIn },
     ];
     return { steps, i: 0, kind, stepT: 0, travel0: Input.travel };
   }
@@ -536,7 +540,7 @@ export class Level {
         // look for a matching organ to connect
         for (const e of this.entities) {
           if (e.kind !== 'organ' || e.type !== s.type || e.connected || e.dead || e.binned || e.snapping) continue;
-          if (e.worldPos().distanceTo(s.pos) < 0.95 && e.body.velocity.length() < 6) {
+          if (e.worldPos().distanceTo(s.pos) < (this.touchAssist ? 1.45 : 0.95) && e.body.velocity.length() < 6) {
             P.connectOrgan(e, s);
             break;
           }
@@ -728,12 +732,13 @@ export class Level {
     }
     for (const e of left) this.malp(100, `Left a ${e.name.toLowerCase()} inside the patient`);
     const base = success ? 400 + this.objectives.length * 150 : 0;
-    const timeBonus = success && !this.rush ? Math.max(0, Math.round((def.par - time) * 4)) : 0;
+    const par = def.par * (this.touchAssist ? 1.3 : 1);
+    const timeBonus = success && !this.rush ? Math.max(0, Math.round((par - time) * 4)) : 0;
     const bloodBonus = success ? Math.round(Math.max(0, P.blood) * 5) : 0;
     const chaosMul = this.settings.chaos === 2 ? 1.25 : this.settings.chaos === 0 ? 0.85 : 1;
     let total = this.rush ? this.rush.total : Math.max(0, Math.round((base + timeBonus + bloodBonus + this.style - this.penalty) * chaosMul));
     if (!success && !this.rush) total = Math.round(this.style * 0.25);
-    const stars = success && !this.rush ? 1 + (P.blood >= 50 ? 1 : 0) + (time <= def.par ? 1 : 0) : 0;
+    const stars = success && !this.rush ? 1 + (P.blood >= 50 ? 1 : 0) + (time <= par ? 1 : 0) : 0;
     return {
       success, why, time, blood: Math.max(0, P.blood), stars, base, timeBonus, bloodBonus, style: this.style, penalty: this.penalty, malpractice: this.malpractice,
       total, chaosMul, bestCombo: this.bestCombo, stats: this.stats, def, mode: this.mode, rush: this.rush, leftInside: left.length,

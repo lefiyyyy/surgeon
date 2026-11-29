@@ -268,13 +268,13 @@ export class Tool extends Entity {
     if (!this.held || !P) { this.prevTip.copy(this.tip); if (this.spin > 0) this.spin = Math.max(0, this.spin - dt * 3); if (this.info.spinner) this.info.spinner.rotation[this.info.spinAxis || 'x'] += this.spin * dt * 40; return; }
     const tip = this.tip, prev = this.prevTip;
     switch (this.type) {
-      case 'scalpel': this.updateCutter(dt, tip, prev, 0.34, 1); break;
+      case 'scalpel': this.updateCutter(dt, tip, prev, Input.touchMode ? 0.48 : 0.34, 1); break;
       case 'laser': this.updateLaser(dt); break;
       case 'saw': this.updateSpinner(dt, 'saw'); break;
       case 'drill': this.updateSpinner(dt, 'drill'); break;
       case 'hammer': this.updateHammer(dt); break;
       case 'syringe': case 'syringeBlue': case 'syringeGold':
-        if (!this.empty && P.contains(tip, 0.02)) { this.inT += dt; if ((this.inT > 0.12 && (Input.pressDown || this.useHeld)) || this.inT > 0.5) this.inject(); } else this.inT = 0;
+        if (!this.empty && P.contains(tip, 0.02)) { this.inT += dt; if ((this.inT > 0.12 && (Input.pressDown || this.useHeld || Input.touchMode)) || this.inT > 0.5) this.inject(); } else this.inT = 0;
         break;
       case 'defib':
         if (this.charge >= 0) {
@@ -294,15 +294,15 @@ export class Tool extends Entity {
     if (cut) { Audio.play('slice', { x: tip.x, throttle: 0.07 }); if (Math.random() < 0.5) L.fx.drip(tip, P.colors.blood, 0.4); }
     for (const v of P.vessels) {
       if (!v.alive) continue;
-      if (segSegDist(prev, tip, v.anchor, v.worldPoint()) < 0.14) v.snap(true);
+      if (segSegDist(prev, tip, v.anchor, v.worldPoint()) < (Input.touchMode ? 0.24 : 0.14)) v.snap(true);
     }
-    if (this.speed > 2.5 && this.cool <= 0) {
+    if (this.speed > (Input.touchMode ? 5 : 2.5) && this.cool <= 0) {
       const org = L.nearestOrgan(tip, -0.15);
       if (org && !org.held) { org.damage(5, 'cut'); this.cool = 0.3; L.fx.spurt(tip, P.colors.blood, 4); }
     }
     for (const p of L.parasites) if (!p.dead && p.worldPos().distanceTo(tip) < 0.35) p.kill('scalpel');
     // sloppy nick on skin
-    if (this.speed > 1.5 && this.cool <= 0 && !cut && Math.abs(tip.y - TOP) < 0.18 && P.contains(tip, 0) && !P.regionAt(tip)) {
+    if (!Input.touchMode && this.speed > 1.5 && this.cool <= 0 && !cut && Math.abs(tip.y - TOP) < 0.18 && P.contains(tip, 0) && !P.regionAt(tip)) {
       let nearLine = false;
       for (const lid of Object.values(P.lids)) for (const pt of lid.points) if (pt.pos.distanceTo(tip) < 0.6) nearLine = true;
       if (!nearLine) { P.hurt(0.8, tip.clone(), 'nick', true); this.cool = 0.35; L.popupWorld(tip, 'NICK', 'bad', 0.7); }

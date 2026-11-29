@@ -65,6 +65,7 @@ export class Hand {
     this.gripForce = 300 * (1 + grip * 0.25) * (modifiers.slippery ? 0.55 : 1);
     this.slip = (chaos === 0 ? 0 : chaos === 2 ? 0.9 : 0.35) * (1 - grip * 0.3) * (modifiers.slippery ? 2.5 : 1);
     this.scaleMul = (modifiers.bigHands ? 1.45 : 1) * 1.28;
+    if (Input.touchMode) { this.tremor *= 0.35; this.dampRatio = Math.max(this.dampRatio, 0.92); this.slip = 0; this.stiff *= 1.15; }
     this.mesh.scale.setScalar(this.scaleMul);
     this.mirror = !!modifiers.mirror;
     this.setGlove(glove);
@@ -107,7 +108,8 @@ export class Hand {
 
     // wheel / W adjust
     if (!menu) this.heightOff = clamp(this.heightOff - Input.wheel * 0.35 + (Input.raise ? dt * 2.5 : 0), -1.2, 4);
-    const down = !menu && Input.pressDown;
+    // on touch, a held tool presses down by itself (no third finger needed)
+    const down = !menu && (Input.pressDown || (Input.touchMode && !!this.heldTool));
     const tool = this.heldTool;
     const q = this.handQuatFor(this.yaw, this.pitch);
     let tgt;
@@ -201,6 +203,10 @@ export class Hand {
     if (Input.grip) this.grip = Math.min(1, this.grip + dt * 7); else this.grip = Math.max(0, this.grip - dt * 7);
     this.reachT -= dt;
     if (!this.held && Input.grip && this.reachT > 0) this.tryGrab();
+    if (Input.touchMode) {
+      if (Input.grabLatched && !this.held && this.reachT <= 0) Input.unlatchGrab();
+      Input.setGrabLabel(!!this.held);
+    }
     if (this.held && !Input.grip) this.release();
     // anchor strain -> rips
     if (this.anchor) {
@@ -225,7 +231,7 @@ export class Hand {
       if (Math.random() < this.slip * dt * 3) { const e = this.held; this.release(true); bus.emit('slip', e); }
     }
     // candidate highlight
-    this.candidate = this.held ? null : L.findGrab(this.palmWorld(), 0.75);
+    this.candidate = this.held ? null : L.findGrab(this.palmWorld(), Input.touchMode ? 1.15 : 0.75);
     if (this.candidate && !this.anchor) {
       const c = this.candidate;
       const cp = c.ent ? c.ent.worldPos() : c.point;
@@ -243,7 +249,7 @@ export class Hand {
   }
 
   tryGrab() {
-    const c = this.level.findGrab(this.palmWorld(), 0.5);
+    const c = this.level.findGrab(this.palmWorld(), Input.touchMode ? 0.95 : 0.5);
     if (!c) return;
     if (c.anchor) {
       this.anchor = c.anchor; this.strainAcc = 0;
@@ -358,7 +364,7 @@ export class Hand {
     const dir = ndc.sub(cam.position).normalize();
     const S = cam.position.clone().addScaledVector(dir, 9);
     const v = S.sub(W);
-    const len = Math.min(v.length(), 9);
+    const len = Math.min(v.length(), Input.touchMode ? 4.2 : 9);
     v.normalize();
     const m = this.arm.fore;
     m.position.copy(W).addScaledVector(v, len / 2);

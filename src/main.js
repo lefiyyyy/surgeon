@@ -77,7 +77,7 @@ class Game {
     Audio.setMute('sdk', SDK.muteAudio);
     // touch controls: trust CrazyGames systemInfo when the SDK is there; otherwise coarse pointer / first real touch
     const uiRoot = document.getElementById('ui');
-    Input.onTouchEnabled = () => { Input.showTouch(this.state === 'play'); if (Save.data.settings.quality === 'auto' && !this.autoPicked) { this.autoPicked = 'low'; this.renderer.setQuality('low'); } this.ui && this.ui.onTouchMode && this.ui.onTouchMode(); };
+    Input.onTouchEnabled = () => { Input.showTouch(this.state === 'play'); if (Save.data.settings.quality === 'auto' && !this.autoPicked) { this.autoPicked = 'medium'; this.renderer.setQuality('medium'); } this.ui && this.ui.onTouchMode && this.ui.onTouchMode(); };
     const sdkTouch = SDK.deviceType === 'mobile' || SDK.deviceType === 'tablet';
     const coarse = !SDK.available && window.matchMedia && window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(pointer: fine)').matches;
     if (sdkTouch || coarse) Input.enableTouch(uiRoot);

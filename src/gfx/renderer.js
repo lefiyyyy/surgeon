@@ -112,11 +112,13 @@ export class Renderer {
 
   setQuality(q) {
     this.quality = q;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    if (q === 'high') { this.scale = Math.min(dpr, 1.5); this.renderer.shadowMap.enabled = true; }
-    else if (q === 'low') { this.scale = 0.6; this.renderer.shadowMap.enabled = false; }
-    else { this.scale = Math.min(dpr, 1.0) * 0.85; this.renderer.shadowMap.enabled = true; }
-    this.post.uniforms.outline.value = q === 'low' ? 0.8 : 1.0;
+    const dpr = window.devicePixelRatio || 1;
+    // render near the screen's real pixel density (blur came from rendering below CSS resolution),
+    // and cap total pixels so phones and Chromebooks stay smooth
+    if (q === 'high') { this.scale = Math.min(dpr, 2); this.samples = 4; this.maxPx = 3.6e6; this.renderer.shadowMap.enabled = true; }
+    else if (q === 'low') { this.scale = Math.min(dpr, 1.25); this.samples = 0; this.maxPx = 1.1e6; this.renderer.shadowMap.enabled = false; }
+    else { this.scale = Math.min(dpr, 1.6); this.samples = 4; this.maxPx = 2.2e6; this.renderer.shadowMap.enabled = true; }
+    this.post.uniforms.outline.value = 1.0;
     this.resize();
     if (this.onQuality) this.onQuality(q);
   }
@@ -125,17 +127,19 @@ export class Renderer {
     const w = Math.max(1, this.container.clientWidth), h = Math.max(1, this.container.clientHeight);
     this.renderer.setSize(w, h, false);
     this.canvas.style.width = '100%'; this.canvas.style.height = '100%';
-    // cap internal pixels (~2.3MP) for slow devices / Chromebooks
     let s = this.scale;
-    const maxPx = this.quality === 'high' ? 3.2e6 : 2.0e6;
+    const maxPx = this.maxPx || 2.2e6;
     if (w * h * s * s > maxPx) s = Math.sqrt(maxPx / (w * h));
+    // final pass draws straight to the canvas at the same internal resolution (no second upscale)
     const rw = Math.max(2, Math.floor(w * s)), rh = Math.max(2, Math.floor(h * s));
+    this.renderer.setPixelRatio(s);
+    this.renderer.setSize(w, h, false);
     if (this.rt) { this.rt.dispose(); this.rt.depthTexture && this.rt.depthTexture.dispose(); }
     const dt = new THREE.DepthTexture(rw, rh);
     dt.type = THREE.UnsignedIntType;
     this.rt = new THREE.WebGLRenderTarget(rw, rh, {
       type: this.useHalf ? THREE.HalfFloatType : THREE.UnsignedByteType,
-      depthTexture: dt, depthBuffer: true, samples: 0,
+      depthTexture: dt, depthBuffer: true, samples: this.samples || 0,
       minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
     });
     this.post.uniforms.tColor.value = this.rt.texture;

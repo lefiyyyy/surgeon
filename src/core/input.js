@@ -128,6 +128,8 @@ export const Input = {
   },
 
   // ---- touch controls (enabled from SDK systemInfo; without the SDK: coarse pointer or first real touch) ----
+  unlatchGrab() { this.grabLatched = false; this.touch.grab = false; const b = this.touchPad && this.touchPad.querySelector('.tp-grab'); if (b) b.classList.remove('on'); },
+  setGrabLabel(holding) { const b = this.touchPad && this.touchPad.querySelector('.tp-grab'); if (b && b.dataset.label !== String(holding)) { b.dataset.label = String(holding); b.textContent = holding ? 'DROP' : 'GRAB'; } },
   haptic(ms = 12) { if (this.touchMode && navigator.vibrate) { try { navigator.vibrate(ms); } catch { /* not allowed */ } } },
   enableTouch(root) {
     if (this.touchMode) return;
@@ -151,12 +153,27 @@ export const Input = {
       const k = b.dataset.k;
       const on = (e) => {
         e.preventDefault(); e.stopPropagation();
+        if (k === 'grab') {
+          // tap toggles (grab / drop), a long press works like holding the mouse button
+          if (this.grabLatched) { this.unlatchGrab(); b.dataset.release = '1'; return; }
+          b.dataset.release = ''; this.grabT0 = e.timeStamp || performance.now();
+          this.touch.grab = true; b.classList.add('on');
+          this.mouse.leftPressed = true; this.haptic(10);
+          return;
+        }
         if (this.touch[k]) return;
         this.touch[k] = true; b.classList.add('on');
-        if (k === 'grab') { this.mouse.leftPressed = true; this.haptic(10); }
         if (k === 'use') pressed.add('Space');
       };
-      const off = (e) => { e.preventDefault(); e.stopPropagation(); this.touch[k] = false; b.classList.remove('on'); };
+      const off = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        if (k === 'grab') {
+          if (b.dataset.release) { b.dataset.release = ''; return; }
+          if ((e.timeStamp || performance.now()) - (this.grabT0 || 0) < 320) { this.grabLatched = true; return; }
+          this.touch.grab = false; b.classList.remove('on'); return;
+        }
+        this.touch[k] = false; b.classList.remove('on');
+      };
       b.addEventListener('touchstart', on, { passive: false });
       b.addEventListener('touchend', off, { passive: false });
       b.addEventListener('touchcancel', off, { passive: false });
