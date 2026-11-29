@@ -570,7 +570,8 @@ export class Patient {
       g.translate(-cx, 0, 0);
       const mat = id === 'plate' ? toon(0x8d99a6, { metal: 0.85, rough: 0.35, map: texFromCanvas(brushedTexture(256, '#8d99a6'), { repeat: [0.4, 0.4] }) }) : (sealed || this.kind !== 'human') ? this.skinMat : this.iodineMat();
       const m = mesh(g, mat);
-      const y0 = TOP - thick + 0.02;
+      // sealed (unused) regions sit just under the surgical drape so the skin never pokes through it
+      const y0 = TOP - thick + 0.02 - (sealed ? 0.12 : 0);
       m.position.set(cx, y0, 0);
       this.group.add(m);
       // decorations
@@ -970,7 +971,7 @@ export class Patient {
     this.torso.position.y = lerp(this.torso.position.y, 0.15, Math.min(1, dt * 8));
     // breathing (lids)
     const br = Math.sin(t * 1.6) * 0.015;
-    for (const l of Object.values(this.lids)) if (l.state === 'closed' && l.id !== 'skull') l.mesh.scale.y = 1 + br * 6;
+    for (const l of Object.values(this.lids)) if (l.state === 'closed' && l.id !== 'skull' && !l.sealed) l.mesh.scale.y = 1 + br * 6;
   }
 
   fixedUpdate() { for (const v of this.vessels) v.fixedUpdate(); }

@@ -361,11 +361,15 @@ export class Tool extends Entity {
     if (this.speed < 5 || this.tipVel.y > -2 || this.cool > 0) return;
     let hit = false;
     const power = this.speed > 12 ? 2 : 1;
-    for (const r of P.ribs) if (!r.broken && r.dist(tip) < 0.55) { r.hit(power * this.sharp, 'hammer'); hit = true; }
-    for (const p of L.parasites) if (!p.dead && p.worldPos().distanceTo(tip) < 0.55) { p.kill('hammer'); hit = true; }
+    // check along the whole swing since the last frame, so fast swings on low-fps devices can't pass through targets
+    const pts = [0.25, 0.5, 0.75, 1].map((k) => this.prevTip.clone().lerp(tip, k));
+    const near = (f, r) => pts.some((q) => f(q) < r);
+    for (const r of P.ribs) if (!r.broken && near((q) => r.dist(q), 0.55)) { r.hit(power * this.sharp, 'hammer'); hit = true; }
+    for (const p of L.parasites) if (!p.dead && near((q) => p.worldPos().distanceTo(q), 0.55)) { p.kill('hammer'); hit = true; }
     const org = L.nearestOrgan(tip, 0.25);
     if (org && !org.held) { org.damage(14, 'smash'); hit = true; }
-    if (!hit && P.contains(tip, 0.12)) {
+    // swinging into an open cavity isn't a bonk on the patient (only skin/bone surfaces are)
+    if (!hit && P.contains(tip, 0.12) && !(P.regionAt(tip) && !L.lidCovering(tip))) {
       P.hurt(3.5, tip.clone(), 'bonk');
       L.popupWorld(tip, 'BONK!', 'bad');
       hit = true;
