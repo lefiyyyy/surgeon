@@ -297,7 +297,7 @@ export class Tool extends Entity {
     const tip = this.tip, prev = this.prevTip;
     switch (this.type) {
       case 'scalpel': this.updateCutter(dt, tip, prev, Input.touchMode ? 0.68 : 0.42, 1); break;
-      case 'suture': if (this.speed > 0.3) for (const s of L.seams) if (s.tool === 'suture') s.workAt(tip, prev, Input.touchMode ? 0.62 : 0.46, 1); break;
+      case 'suture': if (this.speed > 0.3) for (const s of L.seams) if (s.tool === 'suture') s.workAt(tip, prev, Input.touchMode ? 0.75 : 0.6, 1); break;
       case 'laser': this.updateLaser(dt); break;
       case 'saw': this.updateSpinner(dt, 'saw'); break;
       case 'drill': this.updateSpinner(dt, 'drill'); break;

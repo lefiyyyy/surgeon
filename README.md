@@ -24,9 +24,9 @@ Upload `release/butterfingers-md.zip` (or the `dist/` folder) in the CrazyGames 
 
 ## Controls (shown in-game, layout-aware labels)
 
-Phones and tablets use direct touch, in landscape or portrait:
+Phones and tablets play in landscape and use direct touch. In portrait a rotate prompt appears and the operation waits.
 - **Hand:** it goes where your finger is. Touch an object to pick it up and lift your finger to put it down. Whatever you carry floats a finger-width above the touch point, so your finger never hides it.
-- **Camera:** it frames the operating room for any screen shape. In portrait it looks along the patient. It zooms in on the patient while you hold a tool over them.
+- **Camera:** it frames the operating room for any phone shape and zooms in on the patient while you hold a tool over them.
 - **Tools work by themselves** over a target: the hammer swings at ribs, the saw and laser cut, the stapler patches wounds, the defibrillator zaps during an arrest. A USE button only appears while you hold one, as a manual override.
 - **Assists:**
   - Let go of something near a bin and it drops in.
@@ -51,7 +51,13 @@ Phones and tablets use direct touch, in landscape or portrait:
   - **Emergency Room:** What's In There?, Mind Over Matter (brain), Eye Spy, Gut Feeling
   - **Night Shift:** Bug Hunt (alien), Turn It Off & On (robot), Heartbreak Hotel, The Chief's Exam
 - **Original patients with portraits:** Gary Gutsworth, "Big" Tony Two-Hearts, Grandma Gloria, Professor Noggin, Zorp of Glorp-7, Unit B-0B and more. Each patient's head, hair and face are generated from their traits.
-- **10 tools:** scalpel, bone saw, hammer, drill, three syringes (blood booster, snooze juice, adrenaline), staple gun, defibrillator, and an unlockable laser scalpel.
+- **11 tools:** scalpel, needle & thread, bone saw, hammer, drill, three syringes (blood booster, snooze juice, adrenaline), staple gun, defibrillator, and an unlockable laser scalpel.
+- **Closing up:** every operation after the tutorial ends the way real surgery does.
+  - Fresh bleeders open up and must be stapled.
+  - The opening is then sewn shut with the Needle & Thread by following the yellow stitch dots. The robot's plate is screwed back on with the drill.
+  - The open incision keeps bleeding until it's sewn.
+- **Every new task is taught:** the first times something new comes up, a NEW TASK banner and a guide arrow explain it. This covers ribs, skull, plate, stones, junk, worms, eyes, bleeding, sewing, low blood, a waking patient and cardiac arrest.
+- **Never stuck:** a tool, a new organ or a prop that falls on the floor or lands out of reach comes back to its place within about 2 seconds. The run only ends when the patient dies.
 - **Surgery systems:**
   - Skin flaps cut along a dotted line, or ripped off by hand (faster, messier).
   - Breakable ribs that can be hammered, sawed or punched out.

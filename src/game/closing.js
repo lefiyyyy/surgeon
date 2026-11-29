@@ -47,6 +47,9 @@ export class Seam {
     if (this.active) return;
     this.active = true;
     const L = this.lid, B = L.box;
+    // the loose flap goes back into place (shown as the ghost you sew down)
+    const e = L.entity;
+    if (e && !e.dead) { if (e.held) this.level.hand.forceRelease(e); this.level.removeEntity(e); L.entity = null; }
     const body = this.P.ph.staticBox(B.hx, B.hy, B.hz, B.x, B.y, B.z);
     body.material = this.P.ph.mats.flesh;
     L.body = body; L.state = 'closed'; L.sealed = true;
@@ -95,8 +98,8 @@ export class Seam {
       g.add(head, slot);
       Audio.play('clank', { x: p.pos.x, pitch: 1.6, vol: 0.5 });
     } else {
-      const mat = basic(0x2a1530);
-      for (const a of [0.78, -0.78]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.05), mat); s.rotation.y = a; g.add(s); }
+      const mat = basic(0x3a1450);
+      for (const a of [0.78, -0.78]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.07), mat); s.rotation.y = a; s.position.y = 0.03; g.add(s); }
       Audio.play('snip', { x: p.pos.x, pitch: 1.5, vol: 0.5 });
     }
     g.rotateY(Math.random() * 0.4 - 0.2);
