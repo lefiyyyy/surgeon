@@ -28,10 +28,10 @@ Phones and tablets use direct touch: the hand goes where your finger is, touchin
 
 | Action | Mouse / keyboard | Touch (mobile/tablet) |
 |---|---|---|
-| Move hand | Mouse (pointer-locked to the game; Esc releases) | Drag |
-| Grab / hold / throw | Hold **Left click**, flick & release to throw | GRAB |
-| Press down (cut, inject, place) | Hold **Right click** / **Shift** / **S** / **↓** | ▼ |
-| Raise hand | **Mouse wheel** / **W** / **↑** | ▲ |
+| Move hand | Mouse (pointer-locked to the game; Esc releases) | Touch and drag: the hand follows your finger |
+| Grab / hold / throw | Hold **Left click**, flick & release to throw | Touch the object, lift your finger to let go (flick to throw) |
+| Press down (cut, inject, place) | Hold **Right click** / **Shift** / **S** / **↓** | Automatic: held tools touch down on the body |
+| Raise hand | **Mouse wheel** / **W** / **↑** | Automatic |
 | Use tool (saw, hammer, drill, laser, stapler, defib) | **Space** / **F** | USE |
 | Rotate wrist | **Q / E** / **← →** | ⟲ ⟳ |
 | Pause | **P** (or Esc) | II |
@@ -76,7 +76,7 @@ Phones and tablets use direct touch: the hand goes where your finger is, touchin
 - **Settings:**
   - Volume for master, music and SFX.
   - Mouse speed.
-  - Hand chaos: Steady / Wobbly / Butterfingers (+25% score).
+  - Hand chaos: Precise / Normal / Butterfingers (+25% score).
   - Graphics quality, including auto.
   - Blood style: Red / Ketchup / Slime / Confetti.
   - Screen shake and guide arrows on/off.
