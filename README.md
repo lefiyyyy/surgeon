@@ -24,7 +24,14 @@ Upload `release/butterfingers-md.zip` (or the `dist/` folder) in the CrazyGames 
 
 ## Controls (shown in-game, layout-aware labels)
 
-Phones and tablets use direct touch: the hand goes where your finger is, touching an object picks it up, and lifting your finger puts it down (flick to throw). Only a big USE button (hammer, saw, drill, stapler, defibrillator, laser) and two wrist-rotation buttons remain. The tutorial and hints use touch wording, a rotate-to-landscape screen appears in portrait, and the layout respects notches and safe areas.
+Phones and tablets use direct touch, in landscape or portrait:
+- **Hand:** it goes where your finger is. Touch an object to pick it up and lift your finger to put it down. Whatever you carry floats a finger-width above the touch point, so your finger never hides it.
+- **Camera:** it frames the operating room for any screen shape. In portrait it looks along the patient. It zooms in on the patient while you hold a tool over them.
+- **Tools work by themselves** over a target: the hammer swings at ribs, the saw and laser cut, the stapler patches wounds, the defibrillator zaps during an arrest. A USE button only appears while you hold one, as a manual override.
+- **Assists:**
+  - Let go of something near a bin and it drops in.
+  - A new organ let go near its empty spot drops into place.
+  - A tool let go over the patient returns to the tray.
 
 | Action | Mouse / keyboard | Touch (mobile/tablet) |
 |---|---|---|
@@ -32,8 +39,8 @@ Phones and tablets use direct touch: the hand goes where your finger is, touchin
 | Grab / hold / throw | Hold **Left click**, flick & release to throw | Touch the object, lift your finger to let go (flick to throw) |
 | Press down (cut, inject, place) | Hold **Right click** / **Shift** / **S** / **↓** | Automatic: held tools touch down on the body |
 | Raise hand | **Mouse wheel** / **W** / **↑** | Automatic |
-| Use tool (saw, hammer, drill, laser, stapler, defib) | **Space** / **F** | USE |
-| Rotate wrist | **Q / E** / **← →** | ⟲ ⟳ |
+| Use tool (saw, hammer, drill, laser, stapler, defib) | **Space** / **F** | Automatic over a target (USE button as override) |
+| Rotate wrist | **Q / E** / **← →** | Automatic |
 | Pause | **P** (or Esc) | II |
 | Zoom camera / mute | **C** / **M** | |
 

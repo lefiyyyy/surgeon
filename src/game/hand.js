@@ -9,6 +9,7 @@ import { clamp, damp, noise1, rand, lerp, bus } from '../core/util.js';
 const GRIP_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.85, Math.PI, 0, 'XYZ'));
 const GRIP_OFF = new THREE.Vector3(0, -0.28, -0.32);
 const PALM_PT = new THREE.Vector3(0, -0.32, -0.35);
+const USE_TOOLS = new Set(['hammer', 'saw', 'drill', 'laser', 'stapler', 'defib']);
 
 export class Hand {
   constructor(level) {
@@ -24,6 +25,9 @@ export class Hand {
     b.addShape(new CANNON.Box(new CANNON.Vec3(0.58, 0.21, 0.56)));
     b.addShape(new CANNON.Box(new CANNON.Vec3(0.5, 0.15, 0.38)), new CANNON.Vec3(0, -0.03, -0.92));
     b.position.set(0, 4, 2);
+    // never let the physics engine put the hand to sleep: a sleeping kinematic body ignores the
+    // velocity we set, so a hand left still for a second would stop following the mouse / finger
+    b.allowSleep = false;
     this.ph.world.addBody(b);
     this.body = b;
     this.vel = new THREE.Vector3();
@@ -82,7 +86,7 @@ export class Hand {
     this.pos.copy(pos); this.target.copy(pos); this.vel.set(0, 0, 0);
     this.body.position.set(pos.x, pos.y, pos.z); this.body.velocity.set(0, 0, 0);
     this.body.previousPosition.copy(this.body.position);
-    this.heightOff = 0; this.yaw = 0; this.pitch = 0;
+    this.heightOff = 0; this.yaw = this.baseYaw || 0; this.pitch = 0;
   }
 
   get quat() { return this.tmpQ.set(this.body.quaternion.x, this.body.quaternion.y, this.body.quaternion.z, this.body.quaternion.w); }
@@ -94,7 +98,10 @@ export class Hand {
   computeTarget(dt) {
     const L = this.level;
     const menu = L.mode === 'menu';
-    const cur = menu && this.cursorOverride ? this.cursorOverride : Input.cursor;
+    const cur0 = menu && this.cursorOverride ? this.cursorOverride : Input.cursor;
+    // phones: whatever you carry floats a finger-width above the touch point, so your finger never hides it
+    this.lift = damp(this.lift || 0, Input.touchMode && !menu && this.held && Input.grip ? 1 : 0, 10, dt);
+    const cur = this.lift > 0.001 ? { x: cur0.x, y: cur0.y + this.lift * Input.liftNdc() } : cur0;
     const cx = this.mirror ? -cur.x : cur.x;
     const ray = L.cursorRay(cx, cur.y);
     const far = ray.origin.clone().addScaledVector(ray.direction, 90);
@@ -180,6 +187,7 @@ export class Hand {
 
   fixedUpdate(dt) {
     if (!this.enabled) { this.body.velocity.set(0, 0, 0); return; }
+    if (this.body.sleepState) this.body.wakeUp();
     // critically damped follow: fast, precise, no overshoot
     const p = this.body.position;
     this.pos.set(p.x, p.y, p.z);
@@ -221,7 +229,7 @@ export class Hand {
     if (menu) { this.grip = 0.3 + Math.sin(L.time * 2) * 0.3; this.candidate = null; this.chev.visible = false; this.render(alpha, dt); this.arm.fore.visible = false; this.marker.visible = false; return; }
     this.arm.fore.visible = this.mesh.visible; this.marker.visible = this.mesh.visible;
     // grabbing: press = grab what you point at (or the nearest thing in reach)
-    if (Input.gripPressed) { this.reachT = 0.35; if (!this.held) Audio.play('grab', { x: this.pos.x, vol: 0.5 }); }
+    if (Input.gripPressed) { this.reachT = Input.touchMode ? 0.6 : 0.35; if (!this.held) Audio.play('grab', { x: this.pos.x, vol: 0.5 }); }
     if (Input.grip) this.grip = Math.min(1, this.grip + dt * 9); else this.grip = Math.max(0, this.grip - dt * 9);
     this.reachT -= dt;
     if (!this.held && Input.grip && (this.reachT > 0 || (Input.touchMode && this.pointed))) this.tryGrab();
@@ -259,14 +267,18 @@ export class Hand {
     } else this.chev.visible = false;
     const tool = this.heldTool;
     if (tool) {
-      if (Input.usePressed) tool.usePress();
-      tool.useHeld = Input.use;
+      // phones: tools work by themselves when they're over something to work on (USE still works manually)
+      const auto = Input.touchMode && L.touchAssist ? tool.autoUse(dt) : null;
+      if (Input.usePressed || (auto && auto.press)) tool.usePress();
+      tool.useHeld = Input.use || !!(auto && auto.held);
     }
+    if (Input.touchMode) Input.showUse(!!tool && USE_TOOLS.has(tool.type));
     this.render(alpha, dt);
   }
 
   tryGrab() {
-    const c = this.pointed ? { ent: this.pointed } : this.level.findGrab(this.palmWorld(), Input.touchMode ? 1.4 : 1.15);
+    // phones: what's under (or right next to) the finger counts, wherever the hand currently is
+    const c = this.pointed ? { ent: this.pointed } : (Input.touchMode && this.level.findGrab(this.aim, 1.25)) || this.level.findGrab(this.palmWorld(), Input.touchMode ? 1.4 : 1.15);
     if (!c) return;
     if (c.anchor) {
       this.anchor = c.anchor; this.strainAcc = 0;
@@ -331,6 +343,7 @@ export class Hand {
         b.velocity.set(v.x, v.y * 0.9, v.z);
         b.angularVelocity.set(rand(-1, 1), rand(-1, 1), rand(-1, 1));
         b.wakeUp();
+        if (Input.touchMode && this.level.touchAssist && !slipped) this.dropAssist(e);
       }
       e.held = false;
       e.onRelease && e.onRelease();
@@ -340,6 +353,39 @@ export class Hand {
       bus.emit('release', e, slipped);
     }
     this.held = null; this.holdKind = null;
+  }
+  // phones: let go near the bin (or flick toward it) and it lands inside; a new organ let go
+  // near its empty spot drops right into it
+  dropAssist(e) {
+    const b = e.body, p = e.worldPos(), L = this.level;
+    const g = this.ph.world.gravity.y || -38;
+    const lob = (tx, ty, tz, T) => b.velocity.set((tx - p.x) / T, (ty - p.y - 0.5 * g * T * T) / T, (tz - p.z) / T);
+    if (e.kind === 'organ' && e.cond === 'new') {
+      const P = L.patient; if (!P) return;
+      let best = null;
+      for (const s of Object.values(P.slots)) {
+        if (!s.empty || s.type !== e.type) continue;
+        const d = Math.hypot(s.pos.x - p.x, s.pos.z - p.z);
+        if (d < 3.0 && (!best || d < best.d)) best = { s, d };
+      }
+      if (best) lob(best.s.pos.x, best.s.pos.y + 0.6, best.s.pos.z, 0.42);
+      return;
+    }
+    if (e.kind === 'tool') {
+      // a tool let go over the patient goes back to its place on the tray instead of falling inside
+      const overBody = (Math.abs(p.x) < 3.5 && Math.abs(p.z) < 2.7) || (Math.abs(p.x + 4.9) < 2.0 && Math.abs(p.z) < 2.0);
+      if (overBody && e.home) { b.velocity.set(0, 3, 0); L.respawnHome(e); }
+      return;
+    }
+    const vh = Math.hypot(b.velocity.x, b.velocity.z);
+    let best = null;
+    for (const B of L.layout.bins) {
+      const dx = B.x - p.x, dz = B.z - p.z, dist = Math.hypot(dx, dz);
+      // a deliberate flick straight at a nearby bin also counts (not just any fast release)
+      const toward = e.cond !== 'ok' && vh > 9 && (b.velocity.x * dx + b.velocity.z * dz) / (vh * Math.max(0.01, dist)) > 0.92;
+      if ((dist < 3.8 || (toward && dist < 9)) && (!best || dist < best.dist)) best = { B, dist };
+    }
+    if (best) lob(best.B.x, best.B.rim + 0.25, best.B.z, clamp(best.dist / 13, 0.32, 0.9));
   }
   forceRelease(onlyIf) {
     if (!this.held) return;

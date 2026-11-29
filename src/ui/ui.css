@@ -259,11 +259,9 @@ input[type=range] { width: 100%; accent-color: var(--coral); }
 .touch-pad button { pointer-events: auto; font-family: 'Lilita One', sans-serif; color: var(--ink); border: 3px solid var(--ink); border-radius: 50%; background: rgba(246, 239, 225, .88); box-shadow: 0 4px 0 var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; touch-action: none; -webkit-user-select: none; user-select: none; padding: 0; }
 .touch-pad button small { font-size: 10px; letter-spacing: .05em; margin-top: 2px; }
 .touch-pad button.on { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); filter: brightness(1.12); }
-.tp-left { position: absolute; left: calc(12px + var(--sl)); bottom: calc(44px + var(--sb)); display: flex; flex-direction: column; gap: 10px; align-items: center; }
-.tp-row { display: flex; gap: 8px; }
-.tp-s { width: 54px; height: 54px; font-size: 20px; }
-.tp-right { position: absolute; right: calc(16px + var(--sr)); bottom: calc(16px + var(--sb)); }
-.tp-right .tp-use { position: static; width: 96px; height: 96px; font-size: 20px; }
+.tp-right { position: absolute; right: calc(12px + var(--sr)); bottom: calc(12px + var(--sb)); }
+.tp-right .tp-use { position: static; width: 74px; height: 74px; font-size: 18px; transition: opacity .15s, transform .15s; }
+.tp-right .tp-use.off { opacity: 0; transform: scale(.6); pointer-events: none; }
 .tp-use { background: var(--mint) !important; }
 body.touch .hint { bottom: calc(10px + var(--sb)); max-width: 42vw; font-size: .85em; line-height: 1.5; }
 body.touch .hud .objectives { left: calc(1vw + var(--sl)); width: clamp(150px, 24vw, 280px); font-size: .82em; }
@@ -296,7 +294,15 @@ body.touch #game canvas { cursor: default; }
 .rotate-ov p { margin: 0; max-width: 300px; opacity: .85; }
 .rot-ico { font-size: 54px; animation: rot 2s ease-in-out infinite; }
 @keyframes rot { 0%, 30% { transform: rotate(0) } 60%, 100% { transform: rotate(-90deg) } }
-@media (orientation: portrait) and (max-width: 900px) { body.touch:not(.portrait-ok) .rotate-ov { display: flex; } }
+/* portrait phones are fully playable: the camera looks along the patient, HUD stacks at the top */
+@media (orientation: portrait) {
+  body.touch .tut { width: calc(100vw - 16px - var(--sl) - var(--sr)); top: calc(6px + var(--st)); }
+  body.touch .monitor { top: calc(84px + var(--st)); width: 128px; font-size: .68em; }
+  body.touch .hud .objectives { top: calc(84px + var(--st)); width: 150px; font-size: .72em; }
+  body.touch .hud .hudbtns { top: calc(150px + var(--st)); }
+  body.touch .hint { max-width: 70vw; bottom: calc(14px + var(--sb)); }
+  body.touch .toasts { top: calc(150px + var(--st)); bottom: auto; right: calc(8px + var(--sr)); font-size: .78em; }
+}
 
 /* small screens (iframe 800x450) */
 @media (max-height: 520px) {

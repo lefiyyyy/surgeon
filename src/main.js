@@ -55,7 +55,10 @@ class Game {
       // keep the whole table in view on any aspect (phones in portrait get a wider lens)
       const hHalf = Math.atan(Math.tan((22 * Math.PI) / 180) * 1.78);
       this.camera.fov = a >= 1.7 ? 44 : Math.min(100, (2 * Math.atan(Math.tan(hHalf) / a) * 180) / Math.PI);
+      // phones: a normal lens, the camera moves to frame the operating area instead (any orientation)
+      if (Input.touchMode) this.camera.fov = a < 1 ? 52 : 44;
       this.camera.updateProjectionMatrix();
+      if (this.level && this.level.touchAssist && this.state !== 'menu') this.level.applyTouchView(true);
       this.fx && this.fx.setScale(this.renderer.rt.height);
     };
     this.ph = new Physics();
@@ -77,7 +80,9 @@ class Game {
     Audio.setMute('sdk', SDK.muteAudio);
     // touch controls: trust CrazyGames systemInfo when the SDK is there; otherwise coarse pointer / first real touch
     const uiRoot = document.getElementById('ui');
-    Input.onTouchEnabled = () => { Input.showTouch(this.state === 'play'); if (Save.data.settings.quality === 'auto' && !this.autoPicked) { this.autoPicked = 'medium'; this.renderer.setQuality('medium'); } this.ui && this.ui.onTouchMode && this.ui.onTouchMode(); };
+    Input.onTouchEnabled = () => {
+      Input.showTouch(this.state === 'play');
+      if (this.level && (this.state === 'play' || this.state === 'paused')) { this.level.touchAssist = true; this.renderer.resize(); this.level.applyTouchView(false); } if (Save.data.settings.quality === 'auto' && !this.autoPicked) { this.autoPicked = 'medium'; this.renderer.setQuality('medium'); } this.ui && this.ui.onTouchMode && this.ui.onTouchMode(); };
     const sdkTouch = SDK.deviceType === 'mobile' || SDK.deviceType === 'tablet';
     const coarse = !SDK.available && window.matchMedia && window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(pointer: fine)').matches;
     if (sdkTouch || coarse) Input.enableTouch(uiRoot);

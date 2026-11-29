@@ -137,13 +137,11 @@ export const Input = {
     // lifting the finger puts it down (or throws it). Only USE + wrist rotation are buttons.
     const pad = document.createElement('div');
     pad.className = 'touch-pad';
-    pad.innerHTML = `
-      <div class="tp-left">
-        <div class="tp-row"><button data-k="rotL" class="tp-s" aria-label="Rotate left">⟲</button><button data-k="rotR" class="tp-s" aria-label="Rotate right">⟳</button></div>
-      </div>
-      <div class="tp-right"><button data-k="use" class="tp-use">USE</button></div>`;
+    // tools work by themselves on phones; USE only appears while holding one, as a manual override
+    pad.innerHTML = `<div class="tp-right"><button data-k="use" class="tp-use off">USE</button></div>`;
     root.appendChild(pad);
     this.touchPad = pad;
+    this.useBtn = pad.querySelector('.tp-use');
     for (const b of pad.querySelectorAll('button')) {
       const k = b.dataset.k;
       const on = (e) => { e.preventDefault(); e.stopPropagation(); if (this.touch[k]) return; this.touch[k] = true; b.classList.add('on'); if (k === 'use') { pressed.add('Space'); this.haptic(8); } };
@@ -188,4 +186,7 @@ export const Input = {
     if (this.onTouchEnabled) this.onTouchEnabled();
   },
   showTouch(on) { if (this.touchPad) this.touchPad.style.display = on ? '' : 'none'; },
+  showUse(on) { if (this.useBtn && this.useOn !== on) { this.useOn = on; this.useBtn.classList.toggle('off', !on); if (!on) { this.touch.use = false; this.useBtn.classList.remove('on'); } } },
+  // how far above the finger a carried object floats (NDC)
+  liftNdc() { const h = (this.el && this.el.clientHeight) || innerHeight || 400; return (2 * Math.min(56, h * 0.12)) / h; },
 };

@@ -218,6 +218,32 @@ export class CameraRig {
     if (instant) { this.pos.copy(p.pos); this.look.copy(p.look); }
   }
   shake(v) { if (this.shakeOn) this.trauma = Math.min(1, this.trauma + v); }
+  // Frame a world box on any screen shape: camera looks along -dir and sits just far enough
+  // back that every corner lands inside the NDC margins (keeps clear of HUD strips).
+  fit(box, dir, aspect, fov, m) {
+    const c = this._fitCam || (this._fitCam = new THREE.PerspectiveCamera());
+    c.fov = fov; c.aspect = aspect; c.near = 0.3; c.far = 300; c.updateProjectionMatrix();
+    const corners = [];
+    for (const x of [box.x0, box.x1]) for (const y of [box.y0, box.y1]) for (const z of [box.z0, box.z1]) corners.push(new THREE.Vector3(x, y, z));
+    const v = new THREE.Vector3();
+    let look = new THREE.Vector3((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, (box.z0 + box.z1) / 2);
+    const place = (d) => { c.position.copy(look).addScaledVector(dir, d); c.lookAt(look); c.updateMatrixWorld(); };
+    const range = () => { let x0 = 9, x1 = -9, y0 = 9, y1 = -9, behind = false; for (const p of corners) { v.copy(p).project(c); if (v.z >= 1) behind = true; x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); } return { x0, x1, y0, y1, behind }; };
+    const fits = (d) => { place(d); const r = range(); return !r.behind && r.x0 >= -m.x && r.x1 <= m.x && r.y0 >= m.bottom && r.y1 <= m.top; };
+    const search = () => { let lo = 3, hi = 120; for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; } return hi; };
+    let d = search();
+    // centre the box in the usable band (between the HUD margins), then tighten again
+    for (let k = 0; k < 2; k++) {
+      place(d);
+      const r = range();
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(c.quaternion), right = new THREE.Vector3(1, 0, 0).applyQuaternion(c.quaternion);
+      const span = d * Math.tan((fov * Math.PI) / 360);
+      const dy = (m.top + m.bottom) / 2 - (r.y0 + r.y1) / 2, dx = -(r.x0 + r.x1) / 2;
+      look = look.clone().addScaledVector(up, -dy * span).addScaledVector(right, -dx * span * aspect);
+      d = search();
+    }
+    return { pos: look.clone().addScaledVector(dir, d), look };
+  }
   update(dt, focus) {
     this.t += dt;
     this.zoom = damp(this.zoom, this.zoomTarget, 5, dt);

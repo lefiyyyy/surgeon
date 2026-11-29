@@ -41,6 +41,61 @@ export class Level {
     return g;
   }
 
+  // Phones: a camera that fills the screen with the operating area (landscape or portrait).
+  // Portrait looks along the patient (head at the top), so the long body fits the tall screen.
+  touchView() {
+    const kind = this.def && this.def.camera === 'head' ? 'head' : 'torso';
+    const B = kind === 'head'
+      ? { x0: -13.4, x1: -2.2, y0: 0, y1: 2.9, z0: -6.5, z1: 1.9 }
+      : { x0: -10.0, x1: 13.1, y0: 0, y1: 2.6, z0: -3.0, z1: 6.3 };
+    return this.fitTouch(B, kind);
+  }
+  // close-up of the operating area, used while a tool is over the patient
+  touchFocusView() {
+    const kind = this.def && this.def.camera === 'head' ? 'head' : 'torso';
+    const B = kind === 'head' ? { x0: -6.7, x1: -3.1, y0: 0.4, y1: 3.4, z0: -1.9, z1: 1.9 } : { x0: -3.1, x1: 3.1, y0: 0.6, y1: 2.8, z0: -2.5, z1: 2.5 };
+    return this.fitTouch(B, kind);
+  }
+  fitTouch(B, kind) {
+    const cam = this.camera, portrait = cam.aspect < 1;
+    const base = CAMS[kind];
+    const d = base.pos.clone().sub(base.look).normalize();
+    // portrait: look along the patient from the feet, steep (near top-down) so a finger move means
+    // the same distance everywhere on the tall screen
+    const el = (72 * Math.PI) / 180;
+    const dir = portrait ? new THREE.Vector3(Math.cos(el), Math.sin(el), 0) : d;
+    const h = Math.max(1, (this.game.renderer && this.game.renderer.canvas && this.game.renderer.canvas.clientHeight) || innerHeight);
+    const px = (n) => (2 * n) / h;
+    // keep clear of the tutorial banner (top) and the score / USE button (bottom)
+    const m = { x: 0.97, top: 1 - px(portrait ? 92 : 64), bottom: -1 + px(portrait ? 96 : 34) };
+    return this.cam.fit(B, dir, cam.aspect, cam.fov, m);
+  }
+  applyTouchView(instant) {
+    if (!this.def) return;
+    this.tv = { full: this.touchView(), focus: this.touchFocusView() };
+    this.focusK = 0;
+    this.cam.setPreset(this.tv.full, instant);
+    this.cam.zoomTarget = 0;
+    // fingers point "up the screen" in both orientations
+    this.hand.baseYaw = this.camera.aspect < 1 ? Math.PI / 2 : 0;
+    this.hand.yaw = this.hand.baseYaw;
+  }
+
+  // phones: zoom in while a tool is over the patient (precise cuts), back out when you leave
+  updateTouchCamera(dt) {
+    if (!this.tv) return;
+    const h = this.hand, tool = h.heldTool;
+    const head = this.def.camera === 'head';
+    const p = h.pos;
+    const inside = (m) => (head ? Math.abs(p.x + 4.9) < 1.9 + m && Math.abs(p.z) < 1.9 + m : Math.abs(p.x) < 3.1 + m && Math.abs(p.z) < 2.5 + m);
+    const want = tool && Input.grip && inside(this.focusK > 0.5 ? 1.6 : 0.2) ? 1 : 0;
+    this.focusK = clamp(this.focusK + (want ? dt * 2.2 : -dt * 2.6), 0, 1);
+    const k = this.focusK * this.focusK * (3 - 2 * this.focusK);
+    const F = this.tv.full, Z = this.tv.focus;
+    this.cam.basePos.copy(F.pos).lerp(Z.pos, k);
+    this.cam.baseLook.copy(F.look).lerp(Z.look, k);
+  }
+
   cursorRay(x, y) { this.ray.setFromCamera({ x, y }, this.camera); return this.ray.ray; }
 
   // ===================================================================
@@ -71,12 +126,14 @@ export class Level {
     this.buildPatient(def);
     if (this.touchAssist) this.patient.bleedMul *= 0.65;
     this.buildTools(def, opts);
-    this.cam.zoomTarget = this.touchAssist ? 0.22 : 0;
+    this.cam.zoomTarget = 0;
     this.cam.followAmt = 0;
     this.objectives = this.makeObjectives(def);
     this.complications = (def.complications || []).map((c) => ({ ...c, fired: false }));
     this.activeComp = {};
     this.tutorial = def.tutorial && !opts.skipTutorial ? this.makeTutorial(def.tutorial) : null;
+    this.hand.baseYaw = 0;
+    if (this.touchAssist) this.applyTouchView(false);
     this.hand.reset(new THREE.Vector3(3, 4, 3));
     this.bindEvents();
     this.room.incident();
@@ -455,6 +512,7 @@ export class Level {
     for (const e of this.entities) { e.sync(alpha); e.animate(dt); e.update(dt); }
     if (P) P.update(dt, this.time);
     this.comboT -= dt; if (this.comboT <= 0 && this.combo > 0) { this.combo = 0; this.game.ui && this.game.ui.comboUpdate(0, 0); }
+    if (this.touchAssist && !this.ended) this.updateTouchCamera(dt);
     if (!this.ended) {
       this.checkBinAndFloor(dt);
       this.checkSlots();

@@ -401,15 +401,14 @@ export class UI {
   }
 
   touchHint(level, hand, tool) {
-    const U = '<span class="key m">USE</span>';
     if (hand.anchor) return 'Keep dragging to rip it! Lift your finger to stop';
     if (tool) {
       const nm = TOOL_NAMES[tool.type];
-      const m = { scalpel: 'drag along the dotted line', laser: `hold ${U} to fire`, saw: `hold ${U} and touch the ribs`, hammer: `tap ${U} to swing`, drill: `hold ${U} on a screw`, stapler: `tap ${U} on a bleeding spot`, defib: `tap ${U} on the chest` };
-      const syr = tool.empty ? 'Empty! Drag it to the bin.' : 'touch the patient to inject';
+      const m = { scalpel: 'slide the blade along the dotted line', laser: 'point it at the line or the ribs, it fires by itself', saw: 'move it over the ribs, it saws by itself', hammer: 'hold it over a rib, it swings by itself', drill: 'hold it over a screw, it drills by itself', stapler: 'move it over a bleeding spot, it staples by itself', defib: 'cardiac arrest? touch the chest, it zaps by itself' };
+      const syr = tool.empty ? 'Empty! Drop it in the bin.' : 'touch the patient to inject';
       return `${nm}: ${tool.type.startsWith('syringe') ? syr : m[tool.type] || ''} · lift finger to put down`;
     }
-    if (hand.held) return 'Drag it where you want, lift your finger to let go';
+    if (hand.held) return hand.held.kind === 'organ' && hand.held.cond === 'new' ? 'Let go over its empty spot and it drops in' : 'Let go near the bin and it drops in';
     return 'Touch an object to pick it up · drag to move';
   }
   onTouchMode() { this.hudCache.hint = null; if (this.game.level && this.game.level.tutorial) this.tutorialStep(this.game.level.tutorial); }

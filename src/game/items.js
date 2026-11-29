@@ -250,6 +250,31 @@ export class Tool extends Entity {
       if (!this.empty && P && P.contains(this.tip, 0.25)) this.inject();
     }
   }
+  // phones: work automatically when the tool is over something it can work on
+  autoUse(dt) {
+    const L = this.level, P = L.patient;
+    if (!P) return null;
+    this.autoCool = (this.autoCool || 0) - dt;
+    const tip = this.tip;
+    const flat = (p, r) => Math.hypot(p.x - tip.x, p.z - tip.z) < r;
+    const open = !L.lidCovering(tip);
+    const rib = () => open && P.ribs.some((r) => !r.broken && Math.abs(r.x - tip.x) < 0.6 && Math.abs(tip.z) < 1.9);
+    const bug = () => L.parasites.some((p) => !p.dead && flat(p.worldPos(), 1.0));
+    const pts = (ok, r) => Object.values(P.lids).some((l) => l.state === 'closed' && !l.sealed && ok(l.tool) && l.points.some((pt) => !pt.done && flat(pt.pos, r)));
+    const once = (cool) => { if (this.autoCool > 0) return false; this.autoCool = cool; return true; };
+    switch (this.type) {
+      case 'saw': return { held: rib() || bug() || pts((t) => t === 'saw', 0.95) || pts((t) => t === 'cut', 0.7) };
+      case 'drill': return { held: pts((t) => t === 'drill', 0.85) || rib() };
+      case 'laser': return { held: rib() || bug() || pts((t) => t !== 'drill', 0.95) };
+      case 'hammer': return { press: (rib() || bug()) && L.hand.swingT < 0 && once(0.55) };
+      case 'stapler': return { press: !!P.nearestWound(tip, 1.1) && once(0.35) };
+      case 'defib': {
+        const onChest = tip.x > -3.3 && tip.x < 3.3 && Math.abs(tip.z) < 2.5 && tip.y < TOP + 1.4;
+        return { press: P.arrest && onChest && this.charge < 0 && once(1.2) };
+      }
+      default: return null;
+    }
+  }
   inject() {
     if (this.empty) return;
     this.empty = true;
@@ -270,7 +295,7 @@ export class Tool extends Entity {
     if (!this.held || !P) { this.prevTip.copy(this.tip); if (this.spin > 0) this.spin = Math.max(0, this.spin - dt * 3); if (this.info.spinner) this.info.spinner.rotation[this.info.spinAxis || 'x'] += this.spin * dt * 40; return; }
     const tip = this.tip, prev = this.prevTip;
     switch (this.type) {
-      case 'scalpel': this.updateCutter(dt, tip, prev, Input.touchMode ? 0.5 : 0.42, 1); break;
+      case 'scalpel': this.updateCutter(dt, tip, prev, Input.touchMode ? 0.68 : 0.42, 1); break;
       case 'laser': this.updateLaser(dt); break;
       case 'saw': this.updateSpinner(dt, 'saw'); break;
       case 'drill': this.updateSpinner(dt, 'drill'); break;
@@ -365,7 +390,7 @@ export class Tool extends Entity {
     const pts = [0.25, 0.5, 0.75, 1].map((k) => this.prevTip.clone().lerp(tip, k));
     const near = (f, r) => pts.some((q) => f(q) < r);
     for (const r of P.ribs) if (!r.broken && near((q) => r.dist(q), 0.55)) { r.hit(power * this.sharp, 'hammer'); hit = true; }
-    for (const p of L.parasites) if (!p.dead && near((q) => p.worldPos().distanceTo(q), 0.55)) { p.kill('hammer'); hit = true; }
+    for (const p of L.parasites) if (!p.dead && near((q) => p.worldPos().distanceTo(q), Input.touchMode ? 0.8 : 0.55)) { p.kill('hammer'); hit = true; }
     const org = L.nearestOrgan(tip, 0.25);
     if (org && !org.held) { org.damage(14, 'smash'); hit = true; }
     // swinging into an open cavity isn't a bonk on the patient (only skin/bone surfaces are)
