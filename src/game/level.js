@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { Patient, SLOT_DEFS, REGIONS, TOP, HEAD } from './patient.js';
 import { Organ, Tool, Prop, Stone, Parasite, Debris, Entity, ORGAN_NAMES, TOOL_NAMES } from './items.js';
+import { Seam } from './closing.js';
+import { Save } from '../core/save.js';
 import { LAYOUT } from './room.js';
 import { CANNON, G, MASK } from './physics.js';
 import { toon, basic } from '../gfx/materials.js';
@@ -22,7 +24,7 @@ export class Level {
     this.scene = game.scene; this.camera = game.camera; this.renderer = game.renderer;
     this.ph = game.ph; this.room = game.room; this.fx = game.fx; this.cam = game.camRig; this.hand = game.hand;
     this.layout = LAYOUT;
-    this.entities = []; this.parasites = []; this.staples = [];
+    this.entities = []; this.parasites = []; this.staples = []; this.seams = []; this.bleeders = [];
     this.patient = null; this.def = null;
     this.time = 0; this.elapsed = 0; this.running = false; this.ended = false;
     this.timeScale = 1; this.hitstopT = 0; this.slowT = 0; this.slowScale = 1;
@@ -96,12 +98,128 @@ export class Level {
     this.cam.baseLook.copy(F.look).lerp(Z.look, k);
   }
 
+  // ---------------- closing up ----------------
+  startClosing() {
+    this.closing = true;
+    const P = this.patient;
+    const opened = Object.values(P.lids).filter((l) => !l.sealed && l.state !== 'closed' && l.restMatrix);
+    // where fresh bleeders can open up: on the organs you worked on
+    const spots = [];
+    for (const l of opened) {
+      if (l.id === 'skull') { spots.push(new THREE.Vector3(HEAD.x - 0.5, HEAD.y + 0.85, rand(-0.4, 0.4))); continue; }
+      const R = REGIONS[l.id === 'belly' ? 'belly' : 'chest'];
+      for (const s of Object.values(P.slots)) {
+        if (!s.occupant || s.empty || s.pos.x < R.x0 || s.pos.x > R.x1 || s.pos.z < R.z0 || s.pos.z > R.z1) continue;
+        const o = s.occupant;
+        spots.push(s.pos.clone().add(new THREE.Vector3(rand(-0.35, 0.35), (o.radius || 0.6) * 0.75, rand(-0.35, 0.35))));
+      }
+    }
+    if (this.def.eyeOp) for (const id of ['eyeL', 'eyeR']) if (P.slots[id]) spots.push(P.slots[id].pos.clone().add(new THREE.Vector3(0, 0.15, 0)));
+    const ward = Math.max(0, this.def.ward ?? 0);
+    const want = clamp(this.def.bleeders ?? 1 + ward, 1, 3);
+    this.bleeders = P.wounds.filter((w) => w.life === Infinity && !w.stapled && w.kind !== 'incision');
+    for (let i = 0; i < want && spots.length; i++) {
+      const p = spots.splice(Math.floor(Math.random() * spots.length), 1)[0];
+      this.bleeders.push(P.addWound(p, P.kind === 'robot' ? 0.25 : 0.35, Infinity, 'burst'));
+      this.fx.spurt(p, P.colors.blood, 18, 1.1);
+    }
+    if (this.bleeders.length) this.objectives.push({ id: 'bleed', kind: 'bleed', text: P.kind === 'robot' ? 'Staple every oil leak' : 'Staple every bleeding spot', count: this.bleeders.length, prog: 0, done: false });
+    for (const l of opened) {
+      const s = new Seam(this, l);
+      this.seams.push(s);
+      const text = l.id === 'plate' ? 'Screw the plate back on' : l.id === 'skull' ? 'Sew the scalp shut' : `Sew the ${l.id === 'belly' ? 'belly' : 'chest'} shut`;
+      this.objectives.push({ id: `sew_${l.id}`, kind: 'sew', seam: s, text, count: s.pts.length, prog: 0, done: false });
+    }
+    if (!this.bleeders.length) for (const s of this.seams) s.activate();
+    if (this.bleeders.length || this.seams.length) {
+      this.game.ui && this.game.ui.alert(this.seams.length ? 'CLOSE UP! Stop the bleeding, then sew the patient shut' : 'ALMOST DONE! Stop the bleeding', 'good');
+      Audio.play('ding', { pitch: 0.8 });
+    }
+  }
+
+  // ---------------- teaching every new task (NEW TASK banner + arrow) ----------------
+  coachDefs() {
+    if (this._coachDefs) return this._coachDefs;
+    const P = () => this.patient, h = this.hand;
+    const held = (t) => h.heldTool && h.heldTool.type === t;
+    const toolThen = (types, at) => () => {
+      const want = [].concat(types);
+      if (!want.some(held)) { for (const t of want) { const tool = this.entities.find((e) => e.kind === 'tool' && e.type === t && !e.empty && !e.dead); if (tool) return { ent: tool }; } }
+      const p = at && at(); return p ? (p.isVector3 ? { pos: p } : p) : null;
+    };
+    const obj = (k) => this.objectives.find((o) => o.kind === k);
+    const open = (id) => { const l = P().lids[id]; return this.def.open || (l ? l.state !== 'closed' && !l.sealed : true); };
+    const lidPt = (id) => () => { const l = P().lids[id]; const p = l && l.points.find((x) => !x.done); return p ? p.pos.clone() : null; };
+    const chestWork = () => this.objectives.some((o) => !o.done && (o.kind === 'remove' || o.kind === 'insert') && P().slots[o.slot] && P().slots[o.slot].def.region === 'chest');
+    const syr = (t) => this.entities.some((e) => e.kind === 'tool' && e.type === t && !e.empty);
+    const ent = (f) => () => { const e = this.entities.find(f); return e ? { ent: e } : null; };
+    this._coachDefs = [
+      { id: 'arrest', urgent: true, when: () => P().arrest, done: () => !P().arrest || P().dead,
+        text: 'CARDIAC ARREST! Grab the DEFIBRILLATOR and press SPACE on the chest', ttext: 'CARDIAC ARREST! Grab the DEFIBRILLATOR and touch the chest', target: toolThen('defib', () => new THREE.Vector3(-1.4, TOP + 0.5, 0)) },
+      { id: 'wake', urgent: true, when: () => this.activeComp.wake && P().wake > 25 && syr('syringeBlue'), done: () => P().wake < 8 || P().dead || !syr('syringeBlue'),
+        text: 'The patient is waking up! Grab the blue SNOOZE JUICE and poke the patient', target: toolThen('syringeBlue', () => new THREE.Vector3(1, TOP + 0.3, 2.2)) },
+      { id: 'blood', urgent: true, when: () => P().blood < 45 && !P().dead && syr('syringe'), done: () => P().blood > 62 || P().dead || !syr('syringe'),
+        text: 'Low blood! Grab a red BLOOD BOOSTER and poke the patient with it', target: toolThen('syringe', () => new THREE.Vector3(-1.2, TOP + 0.3, 2.1)) },
+      { id: 'skull', when: () => P().lids.skull && !open('skull'), done: () => open('skull'),
+        text: 'Open the skull! Grab the BONE SAW, hold SPACE and trace the dotted line', ttext: 'Open the skull! Grab the BONE SAW and move it along the dotted line', target: toolThen(['saw', 'laser'], lidPt('skull')) },
+      { id: 'plate', when: () => P().lids.plate && !open('plate'), done: () => open('plate'),
+        text: 'Unscrew the plate! Grab the DRILL and hold SPACE on each screw', ttext: 'Unscrew the plate! Grab the DRILL and hold it on each screw', target: toolThen('drill', lidPt('plate')) },
+      { id: 'ribs', when: () => P().ribs.some((r) => !r.broken) && open('chest') && chestWork(), done: () => P().ribs.filter((r) => r.broken).length >= 2 || !chestWork(),
+        text: 'Ribs in the way! Grab the HAMMER and press SPACE over a rib (the saw works too)', ttext: 'Ribs in the way! Grab the HAMMER and hold it over a rib', target: toolThen(['hammer', 'saw'], () => { const r = P().ribs.find((x) => !x.broken); return r ? new THREE.Vector3(r.x, 2.3, 0.3) : null; }) },
+      { id: 'stones', when: () => obj('stones') && !obj('stones').done && open('belly'), done: () => obj('stones').done || (obj('stones').prog || 0) >= 1,
+        text: 'Kidney stones! Grab each stone and throw it in the BIN', target: ent((e) => e.tags.has('stone') && !e.held && !e.binned) },
+      { id: 'foreign', when: () => obj('foreign') && !obj('foreign').done && open(this.def.foreignRegion || 'belly'), done: () => obj('foreign').done || (obj('foreign').prog || 0) >= 1,
+        text: 'Junk inside the patient! Grab each item and toss it in the BIN', target: ent((e) => e.tags.has('foreign') && !e.held && !e.binned) },
+      { id: 'worms', when: () => obj('parasites') && !obj('parasites').done && open(this.def.parasiteRegion || 'belly'), done: () => obj('parasites').done || (obj('parasites').prog || 0) >= 1,
+        text: 'Space worms! Smash them with the HAMMER or throw them in the BIN', ttext: 'Space worms! Hold the HAMMER over one, or throw them in the BIN', target: ent((e) => e.kind === 'parasite' && !e.dead) },
+      { id: 'eyes', when: () => !!this.def.eyeOp && this.objectives.some((o) => o.kind === 'remove' && !o.done), done: () => this.objectives.some((o) => o.kind === 'remove' && o.done),
+        text: 'Grab an old eye and pull it out, then pop a fresh one in its place', target: ent((e) => e.kind === 'organ' && e.type === 'eye' && e.cond === 'old' && e.slot) },
+      { id: 'bleed', when: () => obj('bleed') && !obj('bleed').done, done: () => obj('bleed').done,
+        text: "It's bleeding! Grab the STAPLE GUN and press SPACE on each bleeding spot", ttext: "It's bleeding! Grab the STAPLE GUN and move it over each bleeding spot", target: toolThen('stapler', () => { const w = this.bleeders.find((x) => x.life > 0 && !x.stapled); return w ? w.pos.clone() : null; }) },
+      { id: 'sew', when: () => this.seams.some((s) => s.active && !s.done && s.tool === 'suture'), done: () => this.seams.every((s) => s.tool !== 'suture' || s.done),
+        text: 'Sew it shut! Grab the NEEDLE and slide it over the yellow dots', target: toolThen('suture', () => { const s = this.seams.find((x) => x.active && !x.done && x.tool === 'suture'); const p = s && s.next(); return p ? p.pos.clone() : null; }) },
+      { id: 'screw', when: () => this.seams.some((s) => s.active && !s.done && s.tool === 'drill'), done: () => this.seams.every((s) => s.tool !== 'drill' || s.done),
+        text: 'Screw the plate back on! Grab the DRILL and hold SPACE on each yellow dot', ttext: 'Screw the plate back on! Grab the DRILL and hold it on each yellow dot', target: toolThen('drill', () => { const s = this.seams.find((x) => x.active && !x.done && x.tool === 'drill'); const p = s && s.next(); return p ? p.pos.clone() : null; }) },
+    ];
+    return this._coachDefs;
+  }
+  updateCoach() {
+    if (!this.patient || this.mode === 'menu' || (this.tutorial && this.tutorial.i < this.tutorial.steps.length)) return;
+    const learned = Save.data.learned || (Save.data.learned = {});
+    const defs = this.coachDefs();
+    const pick = (urgentOnly) => defs.find((d) => (!urgentOnly || d.urgent) && !this.coachSeen[d.id] && d !== this.coach && d.when());
+    if (this.coach) {
+      if (this.coach.done()) {
+        learned[this.coach.id] = (learned[this.coach.id] || 0) + 1; Save.save();
+        this.coachSeen[this.coach.id] = true;
+        this.setCoach(null);
+        Audio.play('ding', { vol: 0.45, pitch: 1.3 });
+      } else if (!this.coach.urgent) { const u = pick(true); if (u) this.setCoach(u); }
+      return;
+    }
+    for (;;) {
+      const d = pick(false);
+      if (!d) return;
+      // teach each task the first few times; after that a short alert is enough
+      if ((learned[d.id] || 0) >= 3) { this.coachSeen[d.id] = true; continue; }
+      this.setCoach(d); return;
+    }
+  }
+  setCoach(d) {
+    this.coach = d;
+    this.game.ui && this.game.ui.coachBanner(d ? (Input.touchMode && d.ttext ? d.ttext : d.text) : null);
+  }
+
   cursorRay(x, y) { this.ray.setFromCamera({ x, y }, this.camera); return this.ray.ray; }
 
   // ===================================================================
   start(def, opts = {}) {
     this.clear();
     this.def = def; this.mode = opts.mode || 'campaign';
+    // after the tutorial every operation ends with closing up: stop the bleeding, sew it shut
+    this.closeEnabled = !def.tutorial && this.mode !== 'menu' && this.mode !== 'rush' && def.close !== false;
+    this.closing = false; this.seams = []; this.bleeders = [];
+    this.coach = null; this.coachSeen = {};
     this.modifiers = { ...(def.modifiers || {}), ...(opts.modifiers || {}) };
     this.upgrades = opts.upgrades || {};
     this.settings = opts.settings || {};
@@ -172,7 +290,13 @@ export class Level {
     const extra = this.upgrades.pockets || 0;
     for (let i = 0; i < extra; i++) tools.push('syringe');
     if (opts.laser && !tools.includes('laser') && this.mode !== 'tutorial') tools.push('laser');
-    tools = tools.slice(0, 9);
+    if (this.closeEnabled) {
+      if (!tools.includes('stapler')) tools.push('stapler');
+      const sew = (def.lids || []).some((l) => l !== 'plate');
+      if (sew && !tools.includes('suture')) tools.splice(Math.min(1, tools.length), 0, 'suture');
+      if ((def.lids || []).includes('plate') && !tools.includes('drill')) tools.push('drill');
+    }
+    tools = tools.slice(0, 10);
     const n = tools.length;
     const onMayo = def.camera === 'head';
     const M = LAYOUT.mayo;
@@ -344,6 +468,13 @@ export class Level {
       } else if (o.kind === 'inject') {
         o.prog = Math.min(o.count, this.counters.inject[o.kind2] || 0);
         if (o.prog >= o.count && !o.done) { o.done = true; this.onObjective(o); }
+      } else if (o.kind === 'bleed') {
+        const left = this.bleeders.filter((w) => w.life > 0 && !w.stapled).length;
+        o.prog = o.count - left;
+        if (left === 0 && !o.done) { o.done = true; this.onObjective(o); for (const s of this.seams) s.activate(); }
+      } else if (o.kind === 'sew') {
+        o.prog = o.seam.pts.length - o.seam.remaining;
+        if (o.seam.done && !o.done) { o.done = true; this.onObjective(o); }
       } else if (o.kind === 'staple') {
         o.prog = Math.min(o.count, this.counters.staple);
         if (o.prog >= o.count && !o.done) { o.done = true; this.onObjective(o); }
@@ -390,6 +521,8 @@ export class Level {
     if (P.arrest) { const s = this.findTool('defib'); if (s) return toolHeld === s ? { pos: new THREE.Vector3(-1.4, TOP + 0.5, 0) } : { ent: s }; }
     for (const o of this.objectives) {
       if (o.done) continue;
+      if (o.kind === 'bleed') { const s = this.findTool('stapler'); if (s && toolHeld !== s) return { ent: s }; const w = this.bleeders.find((x) => x.life > 0 && !x.stapled); if (w) return { pos: w.pos.clone() }; }
+      if (o.kind === 'sew' && o.seam.active) { const t = this.findTool(o.seam.tool); if (t && toolHeld !== t) return { ent: t }; const p = o.seam.next(); if (p) return { pos: p.pos.clone() }; }
       if (o.kind === 'remove' || o.kind === 'insert') {
         const s = P.slots[o.slot];
         const region = s.def.region;
@@ -463,6 +596,8 @@ export class Level {
       else if (tool.type === 'syringeBlue') { const was = P.wake; P.wake = 0; P.setMood('sleep'); this.award(was > 40 ? 120 : 30, was > 40 ? 'BACK TO SLEEP!' : 'SNOOZE+', pos); this.fx.zzz(pos); this.fx.zzz(pos.clone().add(new THREE.Vector3(0.3, 0.3, 0))); if (this.activeComp.wake) this.activeComp.wake.resetT = 0; }
       else if (tool.type === 'syringeGold') { P.heal(15); if (P.arrest) { P.arrest = false; this.stopFlatline(); this.award(200, 'JUMP STARTED!', pos); } else this.award(60, 'ADRENALINE!', pos); P.stress = 1; }
     });
+    on('stitch', () => { if (!this.ended) this.style += 6; });
+    on('sewn', (seam, c) => { this.award(250, seam.tool === 'drill' ? 'BOLTED ON!' : 'SEWN UP!', c, 1.3); this.room.gallery('cheer'); Audio.play('cheer', { vol: 0.5 }); this.slowmo(0.35, 0.45); });
     on('staple', (w) => { this.counters.staple++; this.stats.staples++; this.award(40, 'PATCHED!', w.pos.clone().add(new THREE.Vector3(0, 0.5, 0)), 0.8); });
     on('parasiteKill', (p, by) => { this.counters.kills++; this.stats.kills++; this.award(100, 'SQUISH!', p.worldPos().clone().add(new THREE.Vector3(0, 0.5, 0))); });
     on('zap', (onChest) => {
@@ -519,8 +654,11 @@ export class Level {
       this.updateComplications(dt);
       this.updateTutorial(dt);
       if (this.rush) this.updateRush(dt);
+      for (const s of this.seams) s.update(dt);
+      this.updateCoach(dt);
       if (this.checkObjectives() && this.objectives.length) {
         if (this.rush) this.nextRushPatient();
+        else if (this.closeEnabled && !this.closing) this.startClosing();
         else this.finish(true);
       }
       if (P && P.blood <= 0 && !P.dead) this.die();
@@ -534,7 +672,7 @@ export class Level {
       }
     }
     // guide arrow
-    const g = this.hintsOn && !this.ended ? (this.tutorial && this.tutorial.i < this.tutorial.steps.length ? this.tutorialTarget() : this.nextGuide()) : null;
+    const g = this.hintsOn && !this.ended ? (this.tutorial && this.tutorial.i < this.tutorial.steps.length ? this.tutorialTarget() : (this.coach && this.coach.target && this.coach.target()) || this.nextGuide()) : null;
     this.currentGuide = g;
     if (g) {
       const p = g.ent ? g.ent.worldPos().clone().add(new THREE.Vector3(0, (g.ent.radius || 0.4) + 0.9, 0)) : g.pos.clone().add(new THREE.Vector3(0, 0.9, 0));
@@ -617,6 +755,14 @@ export class Level {
         break;
       }
       if (e.binned) { e.binT += dt; if (e.binT > 2.2) this.removeEntity(e); continue; }
+      // anything you still need that lands somewhere you can't reach comes back to its place (never get stuck)
+      if (e.kind === 'tool' || (e.kind === 'organ' && e.cond === 'new' && !e.connected) || (e.kind === 'prop' && !e.tags.has('foreign'))) {
+        const C = LAYOUT.cooler;
+        const inCooler = p.x > C.x0 && p.x < C.x1 && p.z > C.z0 && p.z < C.z1;
+        const lost = (p.y < -0.7 && !inCooler) || p.x < -12.7 || p.x > 13.7 || p.z < -6.7 || p.z > 7.7 || p.y > 14;
+        e.lostT = lost ? (e.lostT || 0) + dt : 0;
+        if (e.lostT > 1.0 && p.y > LAYOUT.floorY + 2.5) { e.lostT = -9; this.respawnHome(e); }
+      }
       if (p.y < LAYOUT.floorY + 2.5 || p.y < -30 || Math.abs(p.x) > 30 || Math.abs(p.z) > 30) {
         e.floorT += dt;
         if (e.floorT > 0.9) this.onFloor(e);
@@ -650,8 +796,11 @@ export class Level {
     setTimeout(() => { if (this.ended || !this.patient) return; const o = new Organ(this, e.type, 'new', new THREE.Vector3((C.x0 + C.x1) / 2, C.floor + 1.5, (C.z0 + C.z1) / 2), 0); o.connected = false; this.addEntity(o); this.fx.sparkle(o.worldPos(), 10); }, 900);
   }
   respawnHome(e) {
+    if (e.respawning) return;
+    e.respawning = true;
     setTimeout(() => {
-      if (e.dead) return;
+      e.respawning = false; e.lostT = 0;
+      if (e.dead || e.held) return;
       e.binned = false; e.floorT = 0;
       const b = e.body;
       b.position.set(e.home.p.x, e.home.p.y + 0.4, e.home.p.z); b.quaternion.set(e.home.q.x, e.home.q.y, e.home.q.z, e.home.q.w);
@@ -760,6 +909,7 @@ export class Level {
   }
   finish(success, why) {
     if (this.ended) return;
+    this.setCoach(null);
     this.ended = true; this.running = false;
     this.hand.enabled = true;
     const P = this.patient;
@@ -790,7 +940,7 @@ export class Level {
     }
     for (const e of left) this.malp(100, `Left a ${e.name.toLowerCase()} inside the patient`);
     const base = success ? 400 + this.objectives.length * 150 : 0;
-    const par = def.par * (this.touchAssist ? 1.3 : 1);
+    const par = def.par * (this.touchAssist ? 1.3 : 1) + (this.closing ? 45 : 0);
     const timeBonus = success && !this.rush ? Math.max(0, Math.round((par - time) * 4)) : 0;
     const bloodBonus = success ? Math.round(Math.max(0, P.blood) * 5) : 0;
     const chaosMul = this.settings.chaos === 2 ? 1.25 : this.settings.chaos === 0 ? 0.85 : 1;
@@ -805,6 +955,7 @@ export class Level {
 
   clear() {
     this.unbindEvents();
+    this.coach = null; this.seams = []; this.bleeders = []; this.closing = false;
     this.stopFlatline();
     if (this.hand) { this.hand.release(true); }
     for (const e of [...this.entities]) this.removeEntity(e);

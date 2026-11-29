@@ -162,7 +162,7 @@ export const Input = {
     };
     const start = (e) => {
       if (!this.wantLock) return;
-      if (e.target.closest && e.target.closest('.touch-pad button, .hudbtns, .btn, .tskip, .objectives, .screen:not(.hud)')) return;
+      if (e.target.closest && e.target.closest('.touch-pad button, .hudbtns, .btn, .tskip, .objectives, .screen:not(.hud), .rotate-ov')) return;
       e.preventDefault();
       if (finger !== null) return;
       const t = e.changedTouches[0];

@@ -29,7 +29,7 @@ function segSegDist(p1, q1, p2, q2) {
 }
 
 export const ORGAN_NAMES = { heart: 'Heart', lung: 'Lung', kidney: 'Kidney', liver: 'Liver', stomach: 'Stomach', brain: 'Brain', eye: 'Eyeball', core: 'Power Core', gear: 'Gear', aheart: 'Alien Heart' };
-export const TOOL_NAMES = { scalpel: 'Scalpel', saw: 'Bone Saw', hammer: 'Hammer', drill: 'Drill', syringe: 'Blood Booster', syringeBlue: 'Snooze Juice', syringeGold: 'Adrenaline', stapler: 'Staple Gun', defib: 'Defibrillator', laser: 'Laser Scalpel' };
+export const TOOL_NAMES = { scalpel: 'Scalpel', saw: 'Bone Saw', hammer: 'Hammer', drill: 'Drill', syringe: 'Blood Booster', syringeBlue: 'Snooze Juice', syringeGold: 'Adrenaline', stapler: 'Staple Gun', defib: 'Defibrillator', laser: 'Laser Scalpel', suture: 'Needle & Thread' };
 export const PROP_NAMES = { mug: 'Coffee Mug', duck: 'Rubber Duck', donut: 'Donut', banana: 'Banana', phone: 'Phone', keys: 'Car Keys', dice: 'Lucky Die', car: 'Toy Car', clock: 'Alarm Clock' };
 
 // ====================================================================
@@ -196,10 +196,11 @@ const TOOL_DEF = {
   syringeGold: { mass: 0.25, size: [0.13, 0.13, 0.7], off: [0, 0, 0.4], up: 0.55, down: -0.4, accent: 0xffcc33 },
   stapler: { mass: 0.6, size: [0.16, 0.18, 0.5], off: [0, 0, 0.35], up: 0.5, down: 0.08, accent: 0x6b3a75 },
   defib: { mass: 0.7, size: [0.36, 0.08, 0.45], off: [0, 0, 0.4], up: 0.6, down: 0.06, accent: 0xffcc4d },
+  suture: { mass: 0.3, size: [0.08, 0.06, 0.6], off: [0, 0, 0.45], up: 0.55, down: -0.06, accent: 0x7a3cff },
 };
 
 const TS = 1.45; // tool scale (readability)
-const TOOL_CLEAR = { scalpel: 0.03, laser: 1.0, saw: 0.06, hammer: 0.95, drill: 0.04, syringe: 0.0, syringeBlue: 0.0, syringeGold: 0.0, stapler: 0.12, defib: 0.08 };
+const TOOL_CLEAR = { scalpel: 0.03, laser: 1.0, saw: 0.06, hammer: 0.95, drill: 0.04, syringe: 0.0, syringeBlue: 0.0, syringeGold: 0.0, stapler: 0.12, defib: 0.08, suture: 0.03 };
 export class Tool extends Entity {
   constructor(level, type, pos, rotY = 0) {
     const d = TOOL_DEF[type];
@@ -264,7 +265,7 @@ export class Tool extends Entity {
     const once = (cool) => { if (this.autoCool > 0) return false; this.autoCool = cool; return true; };
     switch (this.type) {
       case 'saw': return { held: rib() || bug() || pts((t) => t === 'saw', 0.95) || pts((t) => t === 'cut', 0.7) };
-      case 'drill': return { held: pts((t) => t === 'drill', 0.85) || rib() };
+      case 'drill': return { held: pts((t) => t === 'drill', 0.85) || rib() || L.seams.some((s) => s.active && !s.done && s.tool === 'drill' && s.pts.some((p) => !p.done && flat(p.pos, 0.85))) };
       case 'laser': return { held: rib() || bug() || pts((t) => t !== 'drill', 0.95) };
       case 'hammer': return { press: (rib() || bug()) && L.hand.swingT < 0 && once(0.55) };
       case 'stapler': return { press: !!P.nearestWound(tip, 1.1) && once(0.35) };
@@ -296,6 +297,7 @@ export class Tool extends Entity {
     const tip = this.tip, prev = this.prevTip;
     switch (this.type) {
       case 'scalpel': this.updateCutter(dt, tip, prev, Input.touchMode ? 0.68 : 0.42, 1); break;
+      case 'suture': if (this.speed > 0.3) for (const s of L.seams) if (s.tool === 'suture') s.workAt(tip, prev, Input.touchMode ? 0.62 : 0.46, 1); break;
       case 'laser': this.updateLaser(dt); break;
       case 'saw': this.updateSpinner(dt, 'saw'); break;
       case 'drill': this.updateSpinner(dt, 'drill'); break;
@@ -371,6 +373,7 @@ export class Tool extends Entity {
       for (const lid of Object.values(P.lids)) if (lid.tool === 'cut' && lid.state === 'closed') { if (lid.workAt(tip, 'saw', dt * 3, 0.4)) grind = true; }
     } else {
       for (const lid of Object.values(P.lids)) if (lid.tool === 'drill' && lid.state === 'closed') { if (lid.workAt(tip, 'drill', dt * 1.6 * rate, 0.45)) { grind = true; L.fx.sparks(tip, 1); } }
+      for (const s of L.seams) if (s.tool === 'drill' && s.workAt(tip, null, 0.5, dt * 1.8 * rate)) { grind = true; L.fx.sparks(tip, 1); }
       for (const r of P.ribs) if (!r.broken && r.dist(tip) < 0.4) { r.addCut(dt * 0.7 * rate, 'drill'); grind = true; }
     }
     for (const p of L.parasites) if (!p.dead && p.worldPos().distanceTo(tip) < 0.45) p.kill(kind);

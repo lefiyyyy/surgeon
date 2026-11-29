@@ -19,6 +19,7 @@ export function defaultSave() {
     settings: { master: 0.8, music: 0.55, sfx: 0.9, sens: 1, chaos: 0, quality: 'auto', blood: 'red', shake: true, hints: true, invertY: false },
     daily: { last: null, streak: 0, claimed: null, challengeDone: null, challengeStreak: 0, challengeLast: null },
     er: { best: 0, bestPatients: 0 },
+    learned: {},              // task id -> times taught (NEW TASK banners)
     tutorialDone: false,
     seenIntro: false,
   };
@@ -30,7 +31,7 @@ function merge(base, data) {
     if (data[k] === undefined) continue;
     if (base[k] && typeof base[k] === 'object' && !Array.isArray(base[k]) && typeof data[k] === 'object' && !Array.isArray(data[k])) {
       // levels / achievements are free-form maps
-      if (k === 'levels' || k === 'achievements') base[k] = { ...data[k] };
+      if (k === 'levels' || k === 'achievements' || k === 'learned') base[k] = { ...data[k] };
       else base[k] = merge(base[k], data[k]);
     } else base[k] = data[k];
   }

@@ -202,6 +202,7 @@ export class Lid {
       for (let i = 0; i < n; i++) {
         const a = this.points[i].pos, b = this.points[(i + 1) % n].pos;
         const d = new THREE.Mesh(dashGeo, basic(opts.dashColor ?? 0x6b3a75));
+        d.userData.dash = true;
         d.position.copy(a).add(new THREE.Vector3(0, 0.012, 0));
         d.lookAt(b.x, a.y + 0.012, b.z); d.rotateY(Math.PI / 2);
         if (opts.dashNormal) { d.position.copy(a); }
@@ -234,6 +235,15 @@ export class Lid {
   }
   release(ripped) {
     if (this.state !== 'closed' || this.sealed) return;
+    // remember where the flap sat (it gets sewn back in this exact place at the end)
+    this.mesh.updateMatrixWorld(true);
+    this.restMatrix = this.mesh.matrixWorld.clone();
+    const L = this.p.level;
+    if (L.closeEnabled) {
+      const c = this.id === 'skull' ? new THREE.Vector3(HEAD.x - 0.3, HEAD.y + 1.1, HEAD.z) : new THREE.Vector3(this.box.x, TOP + 0.02, this.box.z);
+      const w = this.p.addWound(c, this.p.kind === 'robot' ? 0.12 : 0.2, Infinity, 'incision');
+      w.lid = this;
+    }
     this.state = 'loose';
     const b = this.body;
     b.type = CANNON.Body.DYNAMIC; b.mass = this.mass; b.updateMassProperties();

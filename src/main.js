@@ -191,7 +191,7 @@ class Game {
     this.ui.hidePause();
     const d = this.level.def;
     this.toMenu();
-    if (d.ward >= 0) this.ui.showBoard(d.ward); else this.ui.showTitle();
+    this.ui.showTitle();
   }
   toMenu() {
     SDK.gameplayStop();
@@ -310,7 +310,9 @@ class Game {
     const L = this.level;
     const ts = L ? L.timeScale : 1;
     const dt = dtReal * ts;
-    if (this.state === 'play' || this.state === 'results' || this.state === 'menu') {
+    // phones in portrait see the rotate prompt: the operation waits (no bleeding out behind it)
+    const portraitHold = Input.touchMode && this.state === 'play' && innerHeight > innerWidth * 1.05;
+    if (!portraitHold && (this.state === 'play' || this.state === 'results' || this.state === 'menu')) {
       if (this.state === 'menu') this.menuCursor(dtReal);
       this.acc += dt;
       let n = 0;

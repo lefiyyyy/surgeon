@@ -177,6 +177,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #120f17; -we
 .tut .txt { font-family: 'Lilita One'; font-size: 1.32em; line-height: 1.2; letter-spacing: .01em; }
 .tut .step { font-family: 'Nunito', sans-serif; font-weight: 800; color: var(--mustard); font-size: .8em; text-transform: uppercase; letter-spacing: .08em; }
 .tut svg { width: 3em; height: 3em; flex: none; }
+.tut.coach { border-color: var(--coral) !important; }
+.tut.coach .step { color: var(--coral); }
+.tut.out { opacity: 0; transition: opacity .25s; }
 .tut .prog { height: .4em; background: rgba(29, 20, 36, .15); border-radius: 1em; overflow: hidden; margin-top: .3em; }
 .tut .prog i { display: block; height: 100%; background: var(--coral); }
 .hud .hudbtns { position: absolute; right: 1.4vw; bottom: 2.2vh; display: flex; gap: .5em; pointer-events: auto; }
@@ -294,7 +297,8 @@ body.touch #game canvas { cursor: default; }
 .rotate-ov p { margin: 0; max-width: 300px; opacity: .85; }
 .rot-ico { font-size: 54px; animation: rot 2s ease-in-out infinite; }
 @keyframes rot { 0%, 30% { transform: rotate(0) } 60%, 100% { transform: rotate(-90deg) } }
-/* portrait phones are fully playable: the camera looks along the patient, HUD stacks at the top */
+/* phones play in landscape only: portrait shows the rotate prompt (never shown in landscape) */
+@media (orientation: portrait) { body.touch .rotate-ov { display: flex; } }
 @media (orientation: portrait) {
   body.touch .tut { width: calc(100vw - 16px - var(--sl) - var(--sr)); top: calc(6px + var(--st)); }
   body.touch .monitor { top: calc(84px + var(--st)); width: 128px; font-size: .68em; }

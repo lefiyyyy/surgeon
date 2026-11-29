@@ -253,6 +253,14 @@ export function toolMesh(type, colorAccent = 0x2ab7a9) {
     const b = mesh(bg, steel); b.position.set(0.012, 0.03, 0.62); g.add(b);
     const bolster = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.08, 8), steel); bolster.rotation.x = Math.PI / 2; bolster.position.z = 0.64; g.add(bolster);
     info.tip = V(0, -0.02, 1.12); info.length = 1.12;
+  } else if (type === 'suture') {
+    // needle holder with a curved needle and a bright thread
+    const h = mesh(new RoundedBoxGeometry(0.13, 0.08, 0.85, 2, 0.03), accent); h.position.z = 0.1; g.add(h);
+    for (const s of [-1, 1]) { const ring = mesh(new THREE.TorusGeometry(0.09, 0.022, 6, 14), steel); ring.position.set(s * 0.08, 0, -0.42); ring.rotation.y = Math.PI / 2; g.add(ring); }
+    const jaw = mesh(new THREE.CylinderGeometry(0.018, 0.04, 0.5, 6), steel); jaw.rotation.x = Math.PI / 2; jaw.position.z = 0.78; g.add(jaw);
+    const needle = mesh(new THREE.TorusGeometry(0.14, 0.017, 6, 18, Math.PI * 1.25), steel); needle.position.set(0, -0.07, 1.06); needle.rotation.set(0, Math.PI / 2, 0.3); g.add(needle);
+    const thread = mesh(new THREE.TorusGeometry(0.3, 0.014, 4, 24, Math.PI * 1.1), toon(0x9b5cff, { glow: 0.35 })); thread.position.set(0.12, 0.02, 0.8); thread.rotation.set(Math.PI / 2, 0, 0.4); g.add(thread);
+    info.tip = V(0, -0.18, 1.14); info.length = 1.14;
   } else if (type === 'saw') {
     const body = mesh(new RoundedBoxGeometry(0.3, 0.36, 0.9, 2, 0.08), toon(0xff6b4a, { spec: 0.4 })); body.position.z = 0.15; g.add(body);
     const grip = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.5, 10), dark); grip.rotation.x = Math.PI / 2; grip.position.set(0, 0, -0.45); g.add(grip);

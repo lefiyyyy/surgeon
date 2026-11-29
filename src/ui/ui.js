@@ -125,7 +125,7 @@ export class UI {
     this.popupLayer = h('<div class="popups"></div>');
     this.toastLayer = h('<div class="toasts"></div>');
     this.splatLayer = h('<div class="splat-ov"></div>');
-    this.rotateOv = h(`<div class="rotate-ov"><div class="rot-ico">📱</div><b>Turn your phone sideways</b><p>Surgery needs a wide view. Rotate to landscape for the best experience.</p><button class="btn small paper" data-a="anyway">Play anyway</button></div>`);
+    this.rotateOv = h(`<div class="rotate-ov"><div class="rot-ico">📱</div><b>Turn your phone sideways</b><p>Surgery needs a wide view. Rotate your phone to landscape to play.</p></div>`);
     this.rotateOv.addEventListener('click', (e) => { if (e.target.closest('[data-a=anyway]')) document.body.classList.add('portrait-ok'); });
     root.append(this.splatLayer, this.popupLayer, this.toastLayer, this.rotateOv);
     this.cur = null;
@@ -250,6 +250,8 @@ export class UI {
       if (o.t === 'stones') objs.push(`Extract ${o.count} kidney stones`);
       if (o.t === 'parasites') objs.push(`Evict ${o.count} space worms`);
     }
+    // every operation after the tutorial ends with closing up
+    if (!def.tutorial && def.close !== false) objs.push((def.lids || []).includes('plate') ? 'Stop the oil leaks, screw the plate back on' : (def.lids || []).length ? 'Stop the bleeding, sew the patient shut' : 'Stop the bleeding');
     const mods = Object.keys(def.modifiers || {}).filter((m) => MODIFIERS[m]);
     const tip = choice(TIPS);
     const el = h(`<div class="screen brief-screen"><div class="halftone"></div>
@@ -331,6 +333,22 @@ export class UI {
     this.hud.tut.style.animation = 'none'; void this.hud.tut.offsetWidth; this.hud.tut.style.animation = '';
   }
 
+  // NEW TASK banner: teaches whatever the operation suddenly needs (same look as the tutorial)
+  coachBanner(text) {
+    if (!this.hud) return;
+    const H = this.hud;
+    if (!text) {
+      if (H.coach) { const el = H.coach; el.classList.add('out'); setTimeout(() => el.remove(), 260); H.coach = null; }
+      H.el.classList.remove('tut-on');
+      return;
+    }
+    if (!H.coach) { H.coach = h(`<div class="tut paper coach"></div>`); H.el.appendChild(H.coach); }
+    H.el.classList.add('tut-on');
+    H.coach.innerHTML = `${Input.touchMode ? ICON.finger : ICON.lmb || ICON.mouse}<div class="tbody"><div class="step">New task</div><div class="txt">${esc(text)}</div></div>`;
+    H.coach.style.animation = 'none'; void H.coach.offsetWidth; H.coach.style.animation = '';
+    Audio.play('pop', { pitch: 1.2, vol: 0.6 });
+  }
+
   updateHUD(level, dt) {
     const H = this.hud; if (!H) return;
     const P = level.patient; if (!P) return;
@@ -387,6 +405,7 @@ export class UI {
         saw: `${nm}: hold ${sp} to spin · touch ribs or skull line`,
         hammer: `${nm}: ${sp} to swing at ribs`,
         drill: `${nm}: hold ${sp} on a screw`,
+        suture: `${nm}: slide it over the yellow dots to sew`,
         syringe: tool.empty ? 'Empty! Bin it.' : `${nm}: press ${down} into the patient to inject`,
         syringeBlue: tool.empty ? 'Empty! Bin it.' : `${nm}: press ${down} into the patient`,
         syringeGold: tool.empty ? 'Empty! Bin it.' : `${nm}: press ${down} into the patient`,
@@ -404,7 +423,7 @@ export class UI {
     if (hand.anchor) return 'Keep dragging to rip it! Lift your finger to stop';
     if (tool) {
       const nm = TOOL_NAMES[tool.type];
-      const m = { scalpel: 'slide the blade along the dotted line', laser: 'point it at the line or the ribs, it fires by itself', saw: 'move it over the ribs, it saws by itself', hammer: 'hold it over a rib, it swings by itself', drill: 'hold it over a screw, it drills by itself', stapler: 'move it over a bleeding spot, it staples by itself', defib: 'cardiac arrest? touch the chest, it zaps by itself' };
+      const m = { scalpel: 'slide the blade along the dotted line', laser: 'point it at the line or the ribs, it fires by itself', saw: 'move it over the ribs, it saws by itself', hammer: 'hold it over a rib, it swings by itself', drill: 'hold it over a screw, it drills by itself', stapler: 'move it over a bleeding spot, it staples by itself', defib: 'cardiac arrest? touch the chest, it zaps by itself', suture: 'slide it over the yellow dots to sew' };
       const syr = tool.empty ? 'Empty! Drop it in the bin.' : 'touch the patient to inject';
       return `${nm}: ${tool.type.startsWith('syringe') ? syr : m[tool.type] || ''} · lift finger to put down`;
     }
@@ -508,7 +527,7 @@ export class UI {
       <div class="notes">“${esc(notes)}” — Dr. Stitch</div>
       <div class="btns">${ok && !rush && reward.nextDef ? '<button class="btn big coral" data-a="next">Next Patient ▶</button>' : ''}
         <button class="btn ${ok && !rush && reward.nextDef ? 'paper' : 'big coral'}" data-a="retry">↻ ${ok ? 'Replay' : 'Try Again'}</button>
-        <button class="btn paper" data-a="board">${rush || res.mode === 'daily' ? 'Menu' : 'Board'}</button></div>
+        <button class="btn paper" data-a="home">⌂ Home</button></div>
     </div></div></div>`);
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-a]'); if (!b) return;
@@ -516,7 +535,7 @@ export class UI {
       const a = b.dataset.a;
       if (a === 'next') this.game.breakThen(() => this.showBrief(reward.nextDef));
       if (a === 'retry') this.game.breakThen(() => this.game.retry());
-      if (a === 'board') { this.game.toMenu(); rush || res.mode === 'daily' ? this.showTitle() : this.showBoard(res.def.ward >= 0 ? res.def.ward : 0); }
+      if (a === 'home') { this.game.toMenu(); this.showTitle(); }
     });
     this.mount('results', el);
     setTimeout(() => { const bar = $('.xpbar i', el); if (bar) bar.style.width = Math.round(reward.newProg * 100) + '%'; }, 700);
