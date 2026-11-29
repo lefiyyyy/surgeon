@@ -71,8 +71,8 @@ export class Level {
     this.buildPatient(def);
     if (this.touchAssist) this.patient.bleedMul *= 0.65;
     this.buildTools(def, opts);
-    this.cam.zoomTarget = this.touchAssist ? 0.3 : 0;
-    this.cam.followAmt = this.touchAssist ? 0.22 : 0.12;
+    this.cam.zoomTarget = this.touchAssist ? 0.22 : 0;
+    this.cam.followAmt = 0;
     this.objectives = this.makeObjectives(def);
     this.complications = (def.complications || []).map((c) => ({ ...c, fired: false }));
     this.activeComp = {};

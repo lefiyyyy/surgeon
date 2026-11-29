@@ -145,7 +145,9 @@ export class Vessel {
     const wp = this.worldPoint();
     const d = new THREE.Vector3().subVectors(this.anchor, wp);
     const len = d.length();
-    if (len > this.breakLen) { this.snap(false); return; }
+    const held = b.type === CANNON.Body.KINEMATIC;
+    if (len > (held ? this.rest + 1.45 : this.breakLen)) { this.snap(false); return; }
+    if (held) { this.tension = (len - this.rest) / 1.45; return; }
     const stretch = len - this.rest;
     if (stretch > 0.02) {
       d.normalize();

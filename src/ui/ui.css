@@ -162,7 +162,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #120f17; -we
 .wakebar { display: none; font-size: 1.1em; color: var(--lilac); }
 .wakebar.on { display: block; }
 .wakebar .bloodbar i { background: var(--lilac); }
-.scorebox { position: absolute; top: 2vh; left: 50%; translate: -50% 0; text-align: center; color: var(--paper); text-shadow: 0 .12em 0 var(--ink); }
+.scorebox { position: absolute; bottom: calc(2.2vh + var(--sb, 0px)); left: calc(1.4vw + var(--sl, 0px)); text-align: left; color: var(--paper); text-shadow: 0 .12em 0 var(--ink); }
 .scorebox .sc { font-family: 'Lilita One'; font-size: 1.5em; -webkit-text-stroke: .05em var(--ink); paint-order: stroke fill; }
 .scorebox .combo { font-family: 'Lilita One'; font-size: 1.25em; color: var(--mustard); -webkit-text-stroke: .06em var(--ink); paint-order: stroke fill; transform-origin: center; opacity: 0; transition: opacity .2s; }
 .scorebox .combo.on { opacity: 1; animation: popIn .3s both; }
@@ -171,9 +171,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #120f17; -we
 .hint:empty { opacity: 0; }
 .key { display: inline-flex; align-items: center; justify-content: center; min-width: 1.7em; height: 1.6em; padding: 0 .35em; background: var(--paper); color: var(--ink); border: .12em solid var(--ink); border-radius: .35em; box-shadow: 0 .14em 0 #000; font-family: 'Lilita One'; font-size: .85em; margin: 0 .1em; }
 .key.m { background: var(--mint); } .key.r { background: var(--pink); } .key.s { background: var(--mustard); }
-.tut { position: absolute; left: 50%; top: 9.5vh; translate: -50% 0; display: flex; align-items: center; gap: .8em; padding: .6em 1.1em; max-width: 48vw; animation: slideUp .35s both; }
-.tut .txt { font-family: 'Lilita One'; font-size: 1.2em; line-height: 1.15; }
-.tut .step { font-family: 'Permanent Marker'; color: var(--plum); font-size: .85em; }
+.tut { position: absolute; left: 50%; top: calc(1.8vh + var(--st, 0px)); translate: -50% 0; z-index: 30; display: flex; align-items: center; gap: .9em; padding: .6em 1.1em .65em; width: min(48vw, 620px); background: var(--ink) !important; color: var(--paper); border: .2em solid var(--mustard) !important; border-radius: .8em; box-shadow: 0 .35em 0 rgba(0, 0, 0, .45) !important; animation: slideUp .35s both; pointer-events: auto !important; }
+.tut .tbody { flex: 1; min-width: 0; }
+.tut .tskip { float: right; font: inherit; font-family: 'Nunito', sans-serif; font-weight: 800; font-size: .95em; color: var(--paper); opacity: .7; background: none; border: 0; text-decoration: underline; cursor: pointer; padding: 0; }
+.tut .txt { font-family: 'Lilita One'; font-size: 1.32em; line-height: 1.2; letter-spacing: .01em; }
+.tut .step { font-family: 'Nunito', sans-serif; font-weight: 800; color: var(--mustard); font-size: .8em; text-transform: uppercase; letter-spacing: .08em; }
 .tut svg { width: 3em; height: 3em; flex: none; }
 .tut .prog { height: .4em; background: rgba(29, 20, 36, .15); border-radius: 1em; overflow: hidden; margin-top: .3em; }
 .tut .prog i { display: block; height: 100%; background: var(--coral); }
@@ -268,14 +270,11 @@ input[type=range] { width: 100%; accent-color: var(--coral); }
 body.touch .hint { bottom: calc(10px + var(--sb)); max-width: 42vw; font-size: .85em; line-height: 1.5; }
 body.touch .hud .objectives { left: calc(1vw + var(--sl)); width: clamp(150px, 24vw, 280px); font-size: .82em; }
 body.touch .monitor { right: calc(1vw + var(--sr)); width: clamp(150px, 22vw, 280px); }
-body.touch .hud .hudbtns { top: calc(8px + var(--st)); bottom: auto; right: 50%; translate: 50% 0; }
-body.touch .hud .hudbtns .btn { font-size: 14px; padding: 8px 14px; }
-body.touch .scorebox { top: auto; bottom: calc(10px + var(--sb)); left: calc(1vw + var(--sl)); translate: none; text-align: left; font-size: .8em; }
+body.touch .scorebox { bottom: calc(10px + var(--sb)); left: calc(1vw + var(--sl)); font-size: .8em; }
 /* phone HUD: keep the middle of the screen clear */
-body.touch .tut { top: calc(8px + var(--st)); left: calc(8px + var(--sl)); translate: none; bottom: auto; max-width: min(40vw, 340px); padding: .35em .6em; gap: .5em; font-size: .82em; border-width: .12em; }
-body.touch .tut .txt { font-size: 1em !important; line-height: 1.15; }
-body.touch .tut .step { font-size: .8em; }
-body.touch .tut svg { width: 1.9em; height: 1.9em; }
+body.touch .tut { top: calc(6px + var(--st)); left: 50%; translate: -50% 0; width: min(54vw, 520px); padding: .45em .7em; gap: .6em; font-size: .9em; }
+body.touch .tut .txt { font-size: 1.1em !important; }
+body.touch .tut svg { width: 2em; height: 2em; }
 body.touch .hud.tut-on .objectives { display: none; }
 body.touch .hud.tut-on .hint { display: none; }
 body.touch .hud .objectives { pointer-events: auto; padding: 1.1em .4em .4em; font-size: .76em; width: clamp(140px, 22vw, 240px); }
@@ -287,7 +286,7 @@ body.touch .hud .objectives.collapsed h4 { margin: 0; }
 body.touch .monitor { width: clamp(130px, 18vw, 210px); padding: .45em .55em .4em; font-size: .78em; border-width: .14em; }
 body.touch .monitor canvas { height: 1.9em; }
 body.touch .monitor .row2 { font-size: 1em; }
-body.touch .hud .hudbtns { top: calc(6px + var(--st)); }
+body.touch .hud .hudbtns { top: calc(96px + var(--st)); bottom: auto; right: calc(8px + var(--sr)); left: auto; translate: none; }
 body.touch .hud .hudbtns .btn { font-size: 12px; padding: 6px 10px; box-shadow: 0 2px 0 var(--ink); }
 body.touch .hint { font-size: .72em; padding: .25em .8em; max-width: 38vw; opacity: .9; }
 .touch-pad { opacity: .92; }

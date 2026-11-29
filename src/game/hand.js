@@ -20,7 +20,7 @@ export class Hand {
     this.arm = armMeshes();
     this.scene.add(this.arm.upper, this.arm.fore, this.arm.elbow);
     // physics (kinematic)
-    const b = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, collisionFilterGroup: G.HAND, collisionFilterMask: MASK.HAND });
+    const b = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, collisionFilterGroup: G.HAND, collisionFilterMask: 0 });
     b.addShape(new CANNON.Box(new CANNON.Vec3(0.58, 0.21, 0.56)));
     b.addShape(new CANNON.Box(new CANNON.Vec3(0.5, 0.15, 0.38)), new CANNON.Vec3(0, -0.03, -0.92));
     b.position.set(0, 4, 2);
@@ -55,17 +55,17 @@ export class Hand {
     this.chev.rotation.x = Math.PI; this.chev.visible = false; this.scene.add(this.chev);
     this.tmpQ = new THREE.Quaternion(); this.tmpV = new THREE.Vector3();
     this.scaleMul = 1.28; this.mesh.scale.setScalar(1.28);
+    this.surfY = 0; this.pointed = null; this.carry = null;
   }
 
-  configure({ steady = 0, grip = 0, reflex = 0, chaos = 1, glove = 'classic', modifiers = {} }) {
-    this.tremor = (chaos === 0 ? 0.35 : chaos === 2 ? 1.8 : 1) * (1 - steady * 0.22) * (modifiers.jitters ? 3 : 1);
-    this.dampRatio = chaos === 0 ? 0.95 : chaos === 2 ? 0.5 : 0.68;
-    this.stiff = 150 * (1 + reflex * 0.15);
-    this.maxSpeed = 40 * (1 + reflex * 0.1);
-    this.gripForce = 300 * (1 + grip * 0.25) * (modifiers.slippery ? 0.55 : 1);
-    this.slip = (chaos === 0 ? 0 : chaos === 2 ? 0.9 : 0.35) * (1 - grip * 0.3) * (modifiers.slippery ? 2.5 : 1);
+  configure({ steady = 0, grip = 0, reflex = 0, chaos = 0, glove = 'classic', modifiers = {} }) {
+    // precise by default; 'Butterfingers' chaos brings back the wobble for players who want it
+    this.tremor = (chaos === 2 ? 1.2 : chaos === 1 ? 0.12 : 0) * (1 - steady * 0.25) + (modifiers.jitters ? 0.9 : 0);
+    this.dampRatio = chaos === 2 ? 0.6 : 1.0;
+    this.stiff = 420 * (1 + reflex * 0.1);
+    this.maxSpeed = 70;
+    this.slip = chaos === 2 ? 0.6 * (1 - grip * 0.3) * (modifiers.slippery ? 2 : 1) : modifiers.slippery ? 0.5 : 0;
     this.scaleMul = (modifiers.bigHands ? 1.45 : 1) * 1.28;
-    if (Input.touchMode) { this.tremor *= 0.35; this.dampRatio = Math.max(this.dampRatio, 0.92); this.slip = 0; this.stiff *= 1.15; }
     this.mesh.scale.setScalar(this.scaleMul);
     this.mirror = !!modifiers.mirror;
     this.setGlove(glove);
@@ -98,63 +98,71 @@ export class Hand {
     const cx = this.mirror ? -cur.x : cur.x;
     const ray = L.cursorRay(cx, cur.y);
     const far = ray.origin.clone().addScaledVector(ray.direction, 90);
-    let hit = this.ph.raycast(ray.origin, far);
+    const hit = this.ph.raycast(ray.origin, far);
     let hp;
     if (hit) hp = new THREE.Vector3(hit.point.x, hit.point.y, hit.point.z);
     else { const t = (0 - ray.origin.y) / ray.direction.y; hp = ray.origin.clone().addScaledVector(ray.direction, t > 0 ? t : 20); }
     hp.x = clamp(hp.x, -12.5, 13.5); hp.z = clamp(hp.z, -6.5, 7.5);
     if (hp.y < -1.6) hp.y = -1.6;
     this.aim.copy(hp);
+    // whatever the cursor points at is what you grab
+    const ent = hit && hit.body && hit.body.userData && hit.body.userData.ent;
+    this.pointed = ent && ent.grabbable && !ent.held && !ent.dead && !ent.binned && !(ent.pinned && L.lidCovering(ent.worldPos())) ? ent : null;
 
-    // wheel / W adjust
-    if (!menu) this.heightOff = clamp(this.heightOff - Input.wheel * 0.35 + (Input.raise ? dt * 2.5 : 0), -1.2, 4);
-    // on touch, a held tool presses down by itself (no third finger needed)
-    const down = !menu && (Input.pressDown || (Input.touchMode && !!this.heldTool));
+    if (!menu) this.heightOff = clamp(this.heightOff - Input.wheel * 0.35 + (Input.raise ? dt * 2.5 : 0) - (Input.raise ? 0 : 0), -1.0, 4);
+    const down = !menu && Input.pressDown;
     const tool = this.heldTool;
     const q = this.handQuatFor(this.yaw, this.pitch);
+    // smoothed surface height (no sudden jumps when the cursor crosses edges)
+    let sy = hp.y;
+    if (this.held && !tool) {
+      for (const [ox, oz] of [[0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]]) {
+        const o = new THREE.Vector3(hp.x + ox, hp.y + 6, hp.z + oz);
+        const h2 = this.ph.raycast(o, new THREE.Vector3(o.x, hp.y - 0.5, o.z));
+        if (h2 && h2.point.y > sy) sy = Math.min(h2.point.y, hp.y + 1.6);
+      }
+    }
+    this.surfY = Math.abs(sy - this.surfY) > 6 ? sy : damp(this.surfY, sy, 14, dt);
+    const base = new THREE.Vector3(hp.x, this.surfY, hp.z);
     let tgt;
     if (tool) {
-      const clr = tool.clearance(down);
-      const tipLocal = tool.tipLocal.clone().applyQuaternion(GRIP_Q).add(GRIP_OFF).multiplyScalar(this.scaleMul);
-      const tipW = tipLocal.applyQuaternion(this.handQuatFor(this.yaw, 0));
-      tgt = hp.clone().add(new THREE.Vector3(0, clr + Math.max(0, this.heightOff), 0)).sub(tipW);
+      // the tool TIP follows the cursor and rests on the surface (auto contact)
+      const clr = tool.clearance(down) + Math.max(0, this.heightOff);
+      const tipW = tool.tipLocal.clone().applyQuaternion(GRIP_Q).add(GRIP_OFF).multiplyScalar(this.scaleMul).applyQuaternion(this.handQuatFor(this.yaw, 0));
+      tgt = base.add(new THREE.Vector3(0, clr, 0)).sub(tipW);
     } else {
-      // surface max around for hovering (avoid clipping walls)
-      let sy = hp.y;
-      const reaching = !menu && Input.grip && !this.held;
-      if (!reaching) {
-        for (const [ox, oz] of [[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) {
-          const o = new THREE.Vector3(hp.x + ox, hp.y + 6, hp.z + oz);
-          const h2 = this.ph.raycast(o, new THREE.Vector3(o.x, hp.y - 0.5, o.z));
-          if (h2 && h2.point.y > sy) sy = Math.min(h2.point.y, hp.y + 1.6);
-        }
-      }
-      let hover;
-      if (this.held) hover = 1.35 + (this.held.radius || 0.4) * 1.1 + this.heightOff - (down ? 1.25 : 0);
-      else if (reaching) hover = 0.28;
-      else hover = 1.05 + this.heightOff - (down ? 0.6 : 0);
-      tgt = new THREE.Vector3(hp.x, Math.max(sy, hp.y) + hover, hp.z);
+      const r = this.held ? (this.held.radius || 0.4) : 0;
+      const hover = this.held ? r * 1.6 + 0.55 + this.heightOff - (down ? r * 1.0 + 0.4 : 0) : 0.95 + this.heightOff - (down ? 0.55 : 0);
+      tgt = base.add(new THREE.Vector3(0, hover, 0));
       const palmOff = PALM_PT.clone().multiplyScalar(this.scaleMul).applyQuaternion(q);
-      tgt.sub(new THREE.Vector3(palmOff.x * 0.5, palmOff.y, palmOff.z * 0.5));
+      tgt.sub(new THREE.Vector3(palmOff.x, palmOff.y, palmOff.z));
     }
-    // tremor
-    const tr = this.tremor * 0.07;
-    this.t += dt;
-    tgt.x += noise1(this.t * 3.1) * tr + noise1(this.t * 11) * tr * 0.4;
-    tgt.y += noise1(this.t * 2.7 + 40) * tr * 0.6;
-    tgt.z += noise1(this.t * 3.3 + 80) * tr + noise1(this.t * 12 + 9) * tr * 0.4;
-    // swing (hammer)
+    // optional tremor ('Butterfingers' only)
+    if (this.tremor > 0) {
+      const tr = this.tremor * 0.07;
+      this.t += dt;
+      tgt.x += noise1(this.t * 3.1) * tr + noise1(this.t * 11) * tr * 0.4;
+      tgt.y += noise1(this.t * 2.7 + 40) * tr * 0.6;
+      tgt.z += noise1(this.t * 3.3 + 80) * tr + noise1(this.t * 12 + 9) * tr * 0.4;
+    }
+    // hammer swing
     if (this.swingT >= 0) {
       this.swingT += dt;
       const s = this.swingT;
-      if (s < 0.12) this.pitch = lerp(0, 0.7, s / 0.12);
-      else if (s < 0.22) this.pitch = lerp(0.7, -0.75, (s - 0.12) / 0.1);
-      else if (s < 0.5) this.pitch = lerp(-0.75, 0, (s - 0.22) / 0.28);
+      if (s < 0.1) this.pitch = lerp(0, 0.7, s / 0.1);
+      else if (s < 0.19) this.pitch = lerp(0.7, -0.75, (s - 0.1) / 0.09);
+      else if (s < 0.45) this.pitch = lerp(-0.75, 0, (s - 0.19) / 0.26);
       else { this.pitch = 0; this.swingT = -1; }
-      if (s > 0.12 && s < 0.24) tgt.y -= 0.9;
+      if (s > 0.1 && s < 0.22) tgt.y -= 0.9;
     }
     tgt.y = clamp(tgt.y, -1.8, 10);
-    // anchored grab (lid/rib): restrict range and accumulate strain
+    // pulling on an attached organ feels taut: the hand gives way slowly until the vessels snap
+    if (this.held && this.held.kind === 'organ' && this.held.vessels && this.held.vessels.some((v) => v.alive) && this.held.slot) {
+      const sp = this.held.slot.pos;
+      const d = tgt.clone().sub(sp); const len = d.length(); const lim = 4.6;
+      if (len > lim) tgt.copy(sp).addScaledVector(d.normalize(), lim);
+    }
+    // anchored grab (rip a closed flap / rib by hand): limited range, strain builds up
     if (this.anchor) {
       const a = this.anchor.point;
       const d = tgt.clone().sub(a);
@@ -172,7 +180,7 @@ export class Hand {
 
   fixedUpdate(dt) {
     if (!this.enabled) { this.body.velocity.set(0, 0, 0); return; }
-    // spring-damper towards target (gives the wobbly, weighty feel)
+    // critically damped follow: fast, precise, no overshoot
     const p = this.body.position;
     this.pos.set(p.x, p.y, p.z);
     const k = this.stiff, c = 2 * Math.sqrt(k) * this.dampRatio;
@@ -186,7 +194,21 @@ export class Hand {
     const q = this.handQuatFor(this.yaw, this.pitch);
     this.body.quaternion.set(q.x, q.y, q.z, q.w);
     this.accel = Math.hypot(ax, ay, az);
-    if (this.held && this.holdKind === 'free') { this.held.body.wakeUp(); }
+    // carried object: kinematic, glued to the hand (never snags, never drops by itself)
+    const C = this.carry;
+    if (C && this.held && this.held.body) {
+      const b = this.held.body;
+      C.t = Math.min(1, C.t + dt / 0.12);
+      const e = 1 - Math.pow(1 - C.t, 3);
+      const local = C.from.clone().lerp(C.to, e);
+      const lq = C.fromQ.clone().slerp(C.toQ, e);
+      const hp = new THREE.Vector3(p.x + this.vel.x * dt, p.y + this.vel.y * dt, p.z + this.vel.z * dt);
+      const want = local.applyQuaternion(q).add(hp);
+      const wq = q.clone().multiply(lq);
+      b.velocity.set((want.x - b.position.x) / dt, (want.y - b.position.y) / dt, (want.z - b.position.z) / dt);
+      b.quaternion.set(wq.x, wq.y, wq.z, wq.w);
+      b.angularVelocity.set(0, 0, 0);
+    }
   }
 
   // ------------------------------------------------------------------
@@ -198,9 +220,9 @@ export class Hand {
     this.computeTarget(dt);
     if (menu) { this.grip = 0.3 + Math.sin(L.time * 2) * 0.3; this.candidate = null; this.chev.visible = false; this.render(alpha, dt); this.arm.fore.visible = false; this.marker.visible = false; return; }
     this.arm.fore.visible = this.mesh.visible; this.marker.visible = this.mesh.visible;
-    // grabbing
-    if (Input.gripPressed) { this.reachT = 0.55; if (!this.held) Audio.play('grab', { x: this.pos.x, vol: 0.5 }); }
-    if (Input.grip) this.grip = Math.min(1, this.grip + dt * 7); else this.grip = Math.max(0, this.grip - dt * 7);
+    // grabbing: press = grab what you point at (or the nearest thing in reach)
+    if (Input.gripPressed) { this.reachT = 0.35; if (!this.held) Audio.play('grab', { x: this.pos.x, vol: 0.5 }); }
+    if (Input.grip) this.grip = Math.min(1, this.grip + dt * 9); else this.grip = Math.max(0, this.grip - dt * 9);
     this.reachT -= dt;
     if (!this.held && Input.grip && this.reachT > 0) this.tryGrab();
     if (Input.touchMode) {
@@ -219,19 +241,19 @@ export class Hand {
           const pts = A.lid.points.filter((pp) => !pp.done).slice(0, 3);
           for (const pt of pts) { pt.prog = 1; A.lid.workAt(pt.pos, 'rip', 2, 0.05); }
           if (pts[0]) { L.patient.hurt(2.5, pts[0].pos, 'rip'); L.fx.spurt(pts[0].pos, L.patient.colors.blood, 12); L.cam.shake(0.15); Audio.play('rip', { x: pts[0].pos.x, vol: 0.8 }); }
-          if (A.lid.state !== 'closed') { const ent = A.lid.entity; this.anchor = null; A.lid.mesh.rotation.z = 0; if (ent) this.attachFree(ent, true); bus.emit('rippedLid', A.lid); }
+          if (A.lid.state !== 'closed') { const ent = A.lid.entity; this.anchor = null; this.held = null; A.lid.mesh.rotation.z = 0; if (ent) this.attachFree(ent, true); bus.emit('rippedLid', A.lid); }
         }
       } else if (A.kind === 'rib' && !A.rib.broken) {
         if (A.strain > 0.05 && Math.random() < dt * 5) Audio.play('crack', { x: this.pos.x, vol: 0.3, throttle: 0.3 });
-        if (this.strainAcc > 1.0) { this.anchor = null; A.rib.break('fist'); if (A.rib.entity) this.attachFree(A.rib.entity, true); }
-      } else this.anchor = null;
+        if (this.strainAcc > 1.0) { this.anchor = null; this.held = null; A.rib.break('fist'); if (A.rib.entity) this.attachFree(A.rib.entity, true); }
+      } else { this.anchor = null; if (this.held && this.held.kind === 'anchor') this.held = null; }
     }
-    // butterfingers slip
-    if (this.held && this.holdKind === 'free' && this.slip > 0 && this.accel > 520 && !this.held.noSlip) {
-      if (Math.random() < this.slip * dt * 3) { const e = this.held; this.release(true); bus.emit('slip', e); }
+    // optional butterfingers slip (only in Butterfingers mode / slippery modifier)
+    if (this.held && this.holdKind === 'free' && this.slip > 0 && this.accel > 900 && !this.held.noSlip) {
+      if (Math.random() < this.slip * dt * 2) { const e = this.held; this.release(true); bus.emit('slip', e); }
     }
     // candidate highlight
-    this.candidate = this.held ? null : L.findGrab(this.palmWorld(), Input.touchMode ? 1.15 : 0.75);
+    this.candidate = this.held ? null : this.pointed ? { ent: this.pointed } : L.findGrab(this.palmWorld(), Input.touchMode ? 1.4 : 1.15);
     if (this.candidate && !this.anchor) {
       const c = this.candidate;
       const cp = c.ent ? c.ent.worldPos() : c.point;
@@ -239,7 +261,6 @@ export class Hand {
       this.chev.position.set(cp.x, cp.y + (c.ent ? c.ent.radius : 0.3) + 0.55 + Math.sin(L.time * 8) * 0.08, cp.z);
       this.chev.rotation.y += dt * 3;
     } else this.chev.visible = false;
-    // tool usage input
     const tool = this.heldTool;
     if (tool) {
       if (Input.usePressed) tool.usePress();
@@ -249,7 +270,7 @@ export class Hand {
   }
 
   tryGrab() {
-    const c = this.level.findGrab(this.palmWorld(), Input.touchMode ? 0.95 : 0.5);
+    const c = this.pointed ? { ent: this.pointed } : this.level.findGrab(this.palmWorld(), Input.touchMode ? 1.4 : 1.15);
     if (!c) return;
     if (c.anchor) {
       this.anchor = c.anchor; this.strainAcc = 0;
@@ -262,19 +283,24 @@ export class Hand {
     if (e.kind === 'tool') this.attachTool(e); else this.attachFree(e);
   }
 
-  attachTool(e) {
-    const q = this.quat.clone();
-    const pos = GRIP_OFF.clone().multiplyScalar(this.scaleMul).applyQuaternion(q).add(this.pos);
-    const tq = q.clone().multiply(GRIP_Q);
+  // start carrying: body becomes kinematic, its pose blends into the hand over ~0.12s
+  beginCarry(e, toLocal, toQ) {
     const b = e.body;
-    b.position.set(pos.x, pos.y, pos.z); b.quaternion.set(tq.x, tq.y, tq.z, tq.w);
-    b.previousPosition.copy(b.position); b.previousQuaternion.copy(b.quaternion);
-    b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0);
-    b.collisionFilterGroup = G.TOOLHELD; b.collisionFilterMask = MASK.TOOLHELD;
-    b.wakeUp(); b.allowSleep = false;
-    this.constraint = new CANNON.LockConstraint(this.body, b, { maxForce: 4e4 });
-    this.ph.world.addConstraint(this.constraint);
+    if (e.pinned) e.unpin();
+    e._mass = b.mass || e._mass || 1;
+    e._angD = b.angularDamping;
+    b.type = CANNON.Body.KINEMATIC; b.mass = 0; b.updateMassProperties();
+    b.collisionFilterGroup = G.HELD; b.collisionFilterMask = 0;
+    b.allowSleep = false; b.wakeUp();
+    const q = this.quat.clone(), qi = q.clone().invert();
+    const from = new THREE.Vector3(b.position.x, b.position.y, b.position.z).sub(this.pos).applyQuaternion(qi);
+    const fromQ = qi.clone().multiply(new THREE.Quaternion(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w));
+    this.carry = { from, to: toLocal, fromQ, toQ: toQ || fromQ.clone(), t: 0 };
+  }
+
+  attachTool(e) {
     this.held = e; this.holdKind = 'tool'; e.held = true;
+    this.beginCarry(e, GRIP_OFF.clone().multiplyScalar(this.scaleMul), GRIP_Q.clone());
     e.onGrab && e.onGrab();
     Audio.play('tap', { x: this.pos.x, pitch: 1.3 });
     bus.emit('grab', e);
@@ -282,20 +308,12 @@ export class Hand {
 
   attachFree(e, silent = false) {
     if (this.held && this.held !== e && this.held.kind !== 'anchor') this.release();
-    if (e.pinned) e.unpin();
     const b = e.body;
-    if (b.type !== CANNON.Body.DYNAMIC) return;
-    const palm = this.palmWorld();
-    const c = new THREE.Vector3(b.position.x, b.position.y, b.position.z);
-    const dir = palm.clone().sub(c); const dist = dir.length();
-    const surf = c.clone().addScaledVector(dir.normalize(), Math.min(dist, e.radius * 0.75));
-    const pivB = b.pointToLocalFrame(new CANNON.Vec3(surf.x, surf.y, surf.z));
-    const pivA = new CANNON.Vec3(PALM_PT.x * this.scaleMul, PALM_PT.y * this.scaleMul, PALM_PT.z * this.scaleMul);
-    this.constraint = new CANNON.PointToPointConstraint(this.body, pivA, b, pivB, this.gripForce * Math.max(1, b.mass));
-    this.ph.world.addConstraint(this.constraint);
-    b.collisionFilterGroup = G.HELD; b.collisionFilterMask = MASK.HELD;
-    e._angD = b.angularDamping; b.angularDamping = 0.85; b.allowSleep = false; b.wakeUp();
+    if (b.type === CANNON.Body.STATIC && !e.pinned) return;
     this.held = e; this.holdKind = 'free'; e.held = true;
+    const r = e.radius || 0.4;
+    const to = PALM_PT.clone().multiplyScalar(this.scaleMul).add(new THREE.Vector3(0, -r * 0.75, 0));
+    this.beginCarry(e, to, null);
     e.onGrab && e.onGrab();
     if (!silent) Audio.play(e.kind === 'organ' || e.kind === 'parasite' ? 'squish' : 'tap', { x: this.pos.x, vol: 0.6 });
     bus.emit('grab', e);
@@ -304,15 +322,19 @@ export class Hand {
   release(slipped = false) {
     const e = this.held;
     this.anchor = null;
-    if (this.constraint) { this.ph.world.removeConstraint(this.constraint); this.constraint = null; }
+    this.carry = null;
     if (e && e.kind !== 'anchor' && e.body) {
       const b = e.body;
-      if (b.type === CANNON.Body.DYNAMIC) {
+      if (b.type === CANNON.Body.KINEMATIC) {
+        b.type = CANNON.Body.DYNAMIC; b.mass = e._mass || 1; b.updateMassProperties();
         b.collisionFilterGroup = G.DYN; b.collisionFilterMask = MASK.DYN;
         b.allowSleep = true;
         if (e._angD !== undefined) b.angularDamping = e._angD;
-        // a little throw boost
-        b.velocity.set(b.velocity.x * 1.12, b.velocity.y * 1.05, b.velocity.z * 1.12);
+        // inherit the hand's motion so flicks throw (gently capped)
+        const v = this.vel.clone(); const sp = v.length(); if (sp > 26) v.multiplyScalar(26 / sp);
+        b.velocity.set(v.x, v.y * 0.9, v.z);
+        b.angularVelocity.set(rand(-1, 1), rand(-1, 1), rand(-1, 1));
+        b.wakeUp();
       }
       e.held = false;
       e.onRelease && e.onRelease();

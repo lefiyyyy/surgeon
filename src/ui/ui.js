@@ -297,12 +297,12 @@ export class UI {
       <div class="scorebox"><div class="sc">0</div><div class="combo"></div><div class="rushT"></div></div>
       <div class="hint"></div>
       ${tut ? '<div class="tut paper"></div>' : ''}
-      <div class="hudbtns">${tut ? '<button class="btn paper small" data-a="skip">Skip tutorial</button>' : ''}<button class="btn paper small" data-a="pause">${ICON.pause} ${keyHTML('KeyP')}</button></div>
+      <div class="hudbtns"><button class="btn paper small" data-a="pause">${ICON.pause} ${keyHTML('KeyP')}</button></div>
     </div>`);
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-a]'); if (!b) return;
       if (b.dataset.a === 'pause') this.game.pause();
-      if (b.dataset.a === 'skip') { level.tutorial = null; el.querySelector('.tut')?.remove(); el.classList.remove('tut-on'); b.remove(); Save.data.tutorialDone = true; Save.save(); }
+      if (b.dataset.a === 'skip') { level.tutorial = null; el.querySelector('.tut')?.remove(); el.classList.remove('tut-on'); this.hud.tut = null; Save.data.tutorialDone = true; Save.save(); }
     });
     this.mount('hud', el);
     if (tut) el.classList.add('tut-on');
@@ -322,12 +322,12 @@ export class UI {
   tutorialStep(T) {
     if (!this.hud || !this.hud.tut) return;
     const st = T.steps[T.i];
-    if (!st) { this.hud.tut.remove(); this.hud.tut = null; this.hud.el.classList.remove('tut-on'); $('[data-a=skip]', this.hud.el)?.remove(); Save.data.tutorialDone = true; Save.save(); return; }
+    if (!st) { this.hud.tut.remove(); this.hud.tut = null; this.hud.el.classList.remove('tut-on'); Save.data.tutorialDone = true; Save.save(); return; }
     const touch = Input.touchMode && st.ttext;
     const txt = touch
       ? esc(st.ttext).replace('GRAB', '<span class="key s">GRAB</span>').replace('DROP', '<span class="key s">DROP</span>').replace('PRESS', '<span class="key r">PRESS</span>')
       : st.text.replace('LEFT CLICK', `<span class="key m">LEFT CLICK</span>`).replace('RIGHT CLICK', `<span class="key r">RIGHT CLICK</span>`).replace('SHIFT', keyHTML('ShiftLeft'));
-    this.hud.tut.innerHTML = `${touch ? ICON.finger : ICON[st.icon] || ICON.mouse}<div><div class="step">Step ${T.i + 1} / ${T.steps.length}</div><div class="txt">${txt}</div>${st.progress ? '<div class="prog"><i style="width:0%"></i></div>' : ''}</div>`;
+    this.hud.tut.innerHTML = `${touch ? ICON.finger : ICON[st.icon] || ICON.mouse}<div class="tbody"><div class="step">Step ${T.i + 1} / ${T.steps.length} <button class="tskip" data-a="skip">Skip tutorial</button></div><div class="txt">${txt}</div>${st.progress ? '<div class="prog"><i style="width:0%"></i></div>' : ''}</div>`;
     this.hud.tut.style.animation = 'none'; void this.hud.tut.offsetWidth; this.hud.tut.style.animation = '';
   }
 
@@ -598,7 +598,7 @@ export class UI {
       <div class="setrow"><label>Music</label><input type="range" min="0" max="1" step="0.05" value="${S.music}" data-r="music"></div>
       <div class="setrow"><label>Sound FX</label><input type="range" min="0" max="1" step="0.05" value="${S.sfx}" data-r="sfx"></div>
       <div class="setrow"><label>Mouse speed</label><input type="range" min="0.4" max="2.2" step="0.1" value="${S.sens}" data-r="sens"></div>
-      <div class="setrow"><label>Hand chaos</label>${seg('chaos', [[0, 'Steady'], [1, 'Wobbly'], [2, 'Butterfingers (+25%)']])}</div>
+      <div class="setrow"><label>Hand chaos</label>${seg('chaos', [[0, 'Precise'], [1, 'Normal'], [2, 'Butterfingers (+25%)']])}</div>
       <div class="setrow"><label>Graphics</label>${seg('quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']])}</div>
       <div class="setrow"><label>Blood style</label>${seg('blood', [['red', 'Red'], ['ketchup', 'Ketchup'], ['slime', 'Slime'], ['confetti', 'Confetti']])}</div>
       <div class="setrow"><label>Screen shake</label>${seg('shake', [[true, 'On'], [false, 'Off']])}</div>

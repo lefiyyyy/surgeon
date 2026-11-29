@@ -228,12 +228,8 @@ export class CameraRig {
       tp = new THREE.Vector3(Math.sin(a) * r * 0.6, 10.5 + Math.sin(this.t * 0.2) * 0.6, Math.cos(a) * r * 0.75);
       tl = new THREE.Vector3(Math.sin(a) * -2, 1.2, 0);
     }
-    if (focus) {
-      const f = this.follow.copy(focus).sub(this.baseLook);
-      tl.addScaledVector(f, this.followAmt);
-      tp.addScaledVector(new THREE.Vector3(f.x, 0, f.z * 0.5), this.followAmt * 0.7);
-      if (this.zoom > 0.001) { tl.lerp(focus, this.zoom * 0.5); tp.lerp(focus.clone().add(new THREE.Vector3(0, 6.5, 5.5)), this.zoom * 0.55); }
-    }
+    if (this.zoom > 0.001) tp.lerp(tl, this.zoom * 0.32);
+    void focus;
     this.pos.x = damp(this.pos.x, tp.x, 4, dt); this.pos.y = damp(this.pos.y, tp.y, 4, dt); this.pos.z = damp(this.pos.z, tp.z, 4, dt);
     this.look.x = damp(this.look.x, tl.x, 5, dt); this.look.y = damp(this.look.y, tl.y, 5, dt); this.look.z = damp(this.look.z, tl.z, 5, dt);
     this.trauma = Math.max(0, this.trauma - dt * 1.6);

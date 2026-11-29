@@ -16,7 +16,7 @@ export function defaultSave() {
     laser: false,
     achievements: {},
     stats: { ops: 0, wins: 0, deaths: 0, drops: 0, binned: 0, organsBinned: 0, ribs: 0, cuts: 0, injections: 0, playTime: 0, bestCombo: 0, erPatients: 0 },
-    settings: { master: 0.8, music: 0.55, sfx: 0.9, sens: 1, chaos: 1, quality: 'auto', blood: 'red', shake: true, hints: true, invertY: false },
+    settings: { master: 0.8, music: 0.55, sfx: 0.9, sens: 1, chaos: 0, quality: 'auto', blood: 'red', shake: true, hints: true, invertY: false },
     daily: { last: null, streak: 0, claimed: null, challengeDone: null, challengeStreak: 0, challengeLast: null },
     er: { best: 0, bestPatients: 0 },
     tutorialDone: false,

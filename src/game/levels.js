@@ -17,7 +17,7 @@ export const LEVELS = [
     organs: { heart: 'old', ...healthyTorso }, cooler: ['heart'],
     tools: ['scalpel', 'hammer', 'syringe'], props: [['mug', 'tray']],
     objectives: [{ t: 'swap', slot: 'heart' }],
-    par: 150, bleedMul: 0.45, minBlood: 12, tutorial: 'basic', camera: 'torso',
+    par: 150, bleedMul: 0.3, minBlood: 30, tutorial: 'basic', camera: 'torso',
   },
   {
     id: 'a2', ward: 0, title: 'Rib Tickler', proc: 'Heart Swap + Ribs',
