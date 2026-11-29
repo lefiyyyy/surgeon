@@ -834,7 +834,7 @@ export class Patient {
   nearestWound(pos, maxD = 1.2) {
     let best = null, bd = maxD;
     // the open incision is closed by sewing, not stapling
-    for (const w of this.wounds) { if (w.life <= 0 || w.stapled || w.kind === 'incision') continue; const d = w.pos.distanceTo(pos); if (d < bd) { bd = d; best = w; } }
+    for (const w of this.wounds) { if (w.life <= 0 || w.stapled || w.kind === 'incision') continue; const d = Math.hypot(w.pos.x - pos.x, (w.pos.y - pos.y) * 0.45, w.pos.z - pos.z); /* height counts less: you can staple from just above */ if (d < bd) { bd = d; best = w; } }
     return best;
   }
   get heartMissing() {
