@@ -139,6 +139,9 @@ Requirements below are from docs.crazygames.com (technical, gameplay, ads and qu
 
 ## Before you submit
 
+The ready-to-upload build is committed in `dist/` (zipped: `release/butterfingers-md.zip`). The form texts (category, tags, description, controls) and the file list are in `SUBMISSION.md`.
+
+
 1. `npm run build && npm run zip` and upload the zip.
 2. Submission form:
    - Orientation: landscape.
