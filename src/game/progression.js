@@ -17,7 +17,7 @@ export function rankFor(xp) {
 export const UPGRADES = [
   { id: 'steady', name: 'Steady Hands', desc: 'Less tremor. Your hand obeys (more).', icon: '🫴', prices: [200, 600, 1500] },
   { id: 'grip', name: 'Iron Grip', desc: 'Fewer butterfinger slips, stronger pulls.', icon: '✊', prices: [250, 700, 1600] },
-  { id: 'pockets', name: 'Deep Pockets', desc: '+1 Blood Booster on every tray.', icon: '💉', prices: [300, 900, 2000] },
+  { id: 'pockets', name: 'Deep Pockets', desc: '+1 Booster Shot on every tray.', icon: '💉', prices: [300, 900, 2000] },
   { id: 'reflex', name: 'Quick Reflexes', desc: 'Faster, snappier hand movement.', icon: '⚡', prices: [200, 650, 1500] },
   { id: 'sharp', name: 'Whetstone', desc: 'Saws, drills & hammers work faster.', icon: '🪚', prices: [250, 700, 1600] },
 ];
@@ -37,7 +37,7 @@ export const ACHIEVEMENTS = [
   { id: 'oops', name: 'Oops.', desc: 'Lose a patient', icon: '💀' },
   { id: 'oops10', name: 'Malpractice Magnet', desc: 'Lose 10 patients', icon: '⚖️' },
   { id: 'speed', name: 'Speed Surgeon', desc: 'Finish an op in under half the par time', icon: '⏱️' },
-  { id: 'bloodless', name: 'Bloodless', desc: 'Finish an op with 95%+ blood', icon: '🩸' },
+  { id: 'bloodless', name: 'Picture of Health', desc: 'Finish an op with 95%+ vitals', icon: '💚' },
   { id: 'leftover', name: 'Something Left Behind', desc: 'Finish an op with a tool still inside the patient', icon: '🧽' },
   { id: 'combo5', name: 'Juggler', desc: 'Reach a x5 combo', icon: '🤹' },
   { id: 'butter', name: 'Butterfingers', desc: 'Drop or slip 25 things in total', icon: '🧈' },

@@ -29,7 +29,7 @@ function segSegDist(p1, q1, p2, q2) {
 }
 
 export const ORGAN_NAMES = { heart: 'Heart', lung: 'Lung', kidney: 'Kidney', liver: 'Liver', stomach: 'Stomach', brain: 'Brain', eye: 'Eyeball', core: 'Power Core', gear: 'Gear', aheart: 'Alien Heart' };
-export const TOOL_NAMES = { scalpel: 'Scalpel', saw: 'Bone Saw', hammer: 'Hammer', drill: 'Drill', syringe: 'Blood Booster', syringeBlue: 'Snooze Juice', syringeGold: 'Adrenaline', stapler: 'Staple Gun', defib: 'Defibrillator', laser: 'Laser Scalpel', suture: 'Needle & Thread' };
+export const TOOL_NAMES = { scalpel: 'Scalpel', saw: 'Bone Saw', hammer: 'Hammer', drill: 'Drill', syringe: 'Booster Shot', syringeBlue: 'Snooze Juice', syringeGold: 'Adrenaline', stapler: 'Staple Gun', defib: 'Defibrillator', laser: 'Laser Scalpel', suture: 'Needle & Thread' };
 export const PROP_NAMES = { mug: 'Coffee Mug', duck: 'Rubber Duck', donut: 'Donut', banana: 'Banana', phone: 'Phone', keys: 'Car Keys', dice: 'Lucky Die', car: 'Toy Car', clock: 'Alarm Clock' };
 
 // ====================================================================

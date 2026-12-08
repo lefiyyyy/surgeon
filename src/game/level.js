@@ -123,7 +123,7 @@ export class Level {
       this.bleeders.push(P.addWound(p, P.kind === 'robot' ? 0.25 : 0.35, Infinity, 'burst'));
       this.fx.spurt(p, P.colors.blood, 18, 1.1);
     }
-    if (this.bleeders.length) this.objectives.push({ id: 'bleed', kind: 'bleed', text: P.kind === 'robot' ? 'Staple every oil leak' : 'Staple every bleeding spot', count: this.bleeders.length, prog: 0, done: false });
+    if (this.bleeders.length) this.objectives.push({ id: 'bleed', kind: 'bleed', text: P.kind === 'robot' ? 'Patch every oil leak' : 'Patch every leak', count: this.bleeders.length, prog: 0, done: false });
     for (const l of opened) {
       const s = new Seam(this, l);
       this.seams.push(s);
@@ -132,7 +132,7 @@ export class Level {
     }
     if (!this.bleeders.length) for (const s of this.seams) s.activate();
     if (this.bleeders.length || this.seams.length) {
-      this.game.ui && this.game.ui.alert(this.seams.length ? 'CLOSE UP! Stop the bleeding, then sew the patient shut' : 'ALMOST DONE! Stop the bleeding', 'good');
+      this.game.ui && this.game.ui.alert(this.seams.length ? 'CLOSE UP! Patch the leaks, then sew the patient shut' : 'ALMOST DONE! Patch the leaks', 'good');
       Audio.play('ding', { pitch: 0.8 });
     }
   }
@@ -159,7 +159,7 @@ export class Level {
       { id: 'wake', urgent: true, when: () => this.activeComp.wake && P().wake > 25 && syr('syringeBlue'), done: () => P().wake < 8 || P().dead || !syr('syringeBlue'),
         text: 'The patient is waking up! Grab the blue SNOOZE JUICE and poke the patient', target: toolThen('syringeBlue', () => new THREE.Vector3(1, TOP + 0.3, 2.2)) },
       { id: 'blood', urgent: true, when: () => P().blood < 45 && !P().dead && syr('syringe'), done: () => P().blood > 62 || P().dead || !syr('syringe'),
-        text: 'Low blood! Grab a red BLOOD BOOSTER and poke the patient with it', target: toolThen('syringe', () => new THREE.Vector3(-1.2, TOP + 0.3, 2.1)) },
+        text: 'Vitals low! Grab a red BOOSTER SHOT and poke the patient with it', target: toolThen('syringe', () => new THREE.Vector3(-1.2, TOP + 0.3, 2.1)) },
       { id: 'skull', when: () => P().lids.skull && !open('skull'), done: () => open('skull'),
         text: 'Open the skull! Grab the BONE SAW, hold SPACE and trace the dotted line', ttext: 'Open the skull! Grab the BONE SAW and move it along the dotted line', target: toolThen(['saw', 'laser'], lidPt('skull')) },
       { id: 'plate', when: () => P().lids.plate && !open('plate'), done: () => open('plate'),
@@ -175,7 +175,7 @@ export class Level {
       { id: 'eyes', when: () => !!this.def.eyeOp && this.objectives.some((o) => o.kind === 'remove' && !o.done), done: () => this.objectives.some((o) => o.kind === 'remove' && o.done),
         text: 'Grab an old eye and pull it out, then pop a fresh one in its place', target: ent((e) => e.kind === 'organ' && e.type === 'eye' && e.cond === 'old' && e.slot) },
       { id: 'bleed', when: () => obj('bleed') && !obj('bleed').done, done: () => obj('bleed').done,
-        text: "It's bleeding! Grab the STAPLE GUN and press SPACE on each bleeding spot", ttext: "It's bleeding! Grab the STAPLE GUN and move it over each bleeding spot", target: toolThen('stapler', () => { const w = this.bleeders.find((x) => x.life > 0 && !x.stapled); return w ? w.pos.clone() : null; }) },
+        text: 'Leaks! Grab the STAPLE GUN and press SPACE on each pulsing yellow ring', ttext: 'Leaks! Grab the STAPLE GUN and move it over each pulsing yellow ring', target: toolThen('stapler', () => { const w = this.bleeders.find((x) => x.life > 0 && !x.stapled); return w ? w.pos.clone() : null; }) },
       { id: 'sew', when: () => this.seams.some((s) => s.active && !s.done && s.tool === 'suture'), done: () => this.seams.every((s) => s.tool !== 'suture' || s.done),
         text: 'Sew it shut! Grab the NEEDLE and slide it over the yellow dots', target: toolThen('suture', () => { const s = this.seams.find((x) => x.active && !x.done && x.tool === 'suture'); const p = s && s.next(); return p ? p.pos.clone() : null; }) },
       { id: 'screw', when: () => this.seams.some((s) => s.active && !s.done && s.tool === 'drill'), done: () => this.seams.every((s) => s.tool !== 'drill' || s.done),
@@ -438,7 +438,7 @@ export class Level {
       else if (o.t === 'stones') list.push({ ...o, id: 'stones', kind: 'stones', text: `Extract the kidney stones`, count: o.count, done: false, prog: 0 });
       else if (o.t === 'parasites') list.push({ ...o, id: 'parasites', kind: 'parasites', text: `Evict the space worms`, count: o.count, done: false, prog: 0 });
       else if (o.t === 'inject') list.push({ ...o, id: `inj_${o.kind2}`, kind: 'inject', text: o.text || 'Give a booster shot', count: o.count || 1, done: false, prog: 0 });
-      else if (o.t === 'staple') list.push({ ...o, id: 'staple', kind: 'staple', text: `Staple ${o.count} bleeding wounds`, count: o.count, done: false, prog: 0 });
+      else if (o.t === 'staple') list.push({ ...o, id: 'staple', kind: 'staple', text: `Patch ${o.count} leaks`, count: o.count, done: false, prog: 0 });
     }
     return list;
   }
@@ -496,12 +496,12 @@ export class Level {
     const steps = [
       { id: 'move', text: 'Move the MOUSE to move your hand', ttext: 'Touch and drag anywhere: the hand follows your finger', icon: 'mouse', check: () => Input.travel - this.tutorial.travel0 > 1.6 || !!this.hand.held },
       { id: 'scalpel', text: 'HOLD LEFT CLICK on the SCALPEL to pick it up', ttext: 'Touch the SCALPEL to pick it up', icon: 'lmb', target: () => this.findTool('scalpel'), check: () => (this.hand.heldTool && this.hand.heldTool.type === 'scalpel') || lidOpen() },
-      { id: 'cut', text: 'Hold RIGHT CLICK (or SHIFT) to press down, then trace the dotted line', ttext: 'Keep your finger down and drag along the dotted line', icon: 'rmb', target: () => { const l = this.patient.lids.chest; if (!l || l.state !== 'closed') return null; const pt = l.points.find((p) => !p.done); return pt ? { worldPos: () => pt.pos } : this.lidCenter(l); }, check: lidOpen, progress: () => { const l = this.patient.lids.chest; return l ? 1 - l.remaining / l.points.length : 1; } },
+      { id: 'cut', text: 'Keep holding LEFT CLICK and drag the blade along the dotted line', ttext: 'Keep your finger down and drag along the dotted line', icon: 'lmb', target: () => { const l = this.patient.lids.chest; if (!l || l.state !== 'closed') return null; const pt = l.points.find((p) => !p.done); return pt ? { worldPos: () => pt.pos } : this.lidCenter(l); }, check: lidOpen, progress: () => { const l = this.patient.lids.chest; return l ? 1 - l.remaining / l.points.length : 1; } },
       { id: 'flap', text: 'Let go of the scalpel, grab the skin flap & toss it aside', ttext: 'Lift your finger, then drag the skin flap off the body', icon: 'lmb', target: () => this.patient.lids.chest && this.patient.lids.chest.entity, check: (T) => { const e = this.patient.lids.chest && this.patient.lids.chest.entity; if (heartOut() || T.stepT > 25) return true; if (!e) return false; const p = e.worldPos(); return e.binned || e.dead || Math.abs(p.x + 1.45) > 3.2 || Math.abs(p.z) > 2.8 || p.y > 4.5; } },
       { id: 'yank', text: 'Grab the sick heart and YANK it out!', ttext: 'Touch the sick heart and drag it out!', icon: 'lmb', target: () => this.patient.slots.heart.occupant, check: heartOut },
       { id: 'bin', text: 'Throw the old heart into the BIN', ttext: 'Drag it into the BIN and let go', icon: 'throw', target: () => ({ worldPos: () => new THREE.Vector3(LAYOUT.bin.x, LAYOUT.bin.rim + 0.5, LAYOUT.bin.z) }), check: (T) => this.stats.organsBinned > 0 || T.stepT > 22 || newIn() || (this.hand.held && this.hand.held.cond === 'new') },
       { id: 'new', text: 'Grab the shiny NEW heart from the cooler', ttext: 'Touch the shiny NEW heart in the cooler', icon: 'lmb', target: () => this.entities.find((e) => e.kind === 'organ' && e.cond === 'new' && !e.connected), check: () => (this.hand.held && this.hand.held.kind === 'organ' && this.hand.held.cond === 'new') || newIn() },
-      { id: 'place', text: 'Drop it into the empty chest!', ttext: 'Drag it into the empty chest and let go', icon: 'rmb', target: () => ({ worldPos: () => this.patient.slots.heart.pos }), check: newIn },
+      { id: 'place', text: 'Drop it into the empty chest!', ttext: 'Drag it into the empty chest and let go', icon: 'lmb', target: () => ({ worldPos: () => this.patient.slots.heart.pos }), check: newIn },
     ];
     return { steps, i: 0, kind, stepT: 0, travel0: Input.travel };
   }
@@ -515,7 +515,7 @@ export class Level {
     const toolHeld = this.hand.heldTool;
     if (P.blood < 35 && !this.ended) {
       const s = this.entities.find((e) => e.kind === 'tool' && e.type === 'syringe' && !e.empty);
-      if (s) return toolHeld === s ? { pos: new THREE.Vector3(-1.2, TOP + 0.4, 2.0), text: 'Stab the patient to inject!' } : { ent: s, text: 'Low blood! Grab a Blood Booster' };
+      if (s) return toolHeld === s ? { pos: new THREE.Vector3(-1.2, TOP + 0.4, 2.0), text: 'Stab the patient to inject!' } : { ent: s, text: 'Vitals low! Grab a Booster Shot' };
     }
     if (this.activeComp.wake && P.wake > 40) { const s = this.entities.find((e) => e.type === 'syringeBlue' && !e.empty); if (s) return { ent: s }; }
     if (P.arrest) { const s = this.findTool('defib'); if (s) return toolHeld === s ? { pos: new THREE.Vector3(-1.4, TOP + 0.5, 0) } : { ent: s }; }
@@ -592,7 +592,7 @@ export class Level {
       const P = this.patient; this.stats.injections++;
       this.counters.inject[tool.type] = (this.counters.inject[tool.type] || 0) + 1;
       const pos = tool.tip.clone().add(new THREE.Vector3(0, 0.6, 0));
-      if (tool.type === 'syringe') { P.heal(this.modifiers.weakShots ? 22 : 35); this.award(org && (org.type === 'heart' || org.type === 'aheart') ? 150 : 50, org && (org.type === 'heart' || org.type === 'aheart') ? 'RIGHT IN THE TICKER!' : '+BLOOD!', pos); this.fx.sparkle(pos, 8, 0xff8fa3); }
+      if (tool.type === 'syringe') { P.heal(this.modifiers.weakShots ? 22 : 35); this.award(org && (org.type === 'heart' || org.type === 'aheart') ? 150 : 50, org && (org.type === 'heart' || org.type === 'aheart') ? 'RIGHT IN THE TICKER!' : '+VITALS!', pos); this.fx.sparkle(pos, 8, 0xff8fa3); }
       else if (tool.type === 'syringeBlue') { const was = P.wake; P.wake = 0; P.setMood('sleep'); this.award(was > 40 ? 120 : 30, was > 40 ? 'BACK TO SLEEP!' : 'SNOOZE+', pos); this.fx.zzz(pos); this.fx.zzz(pos.clone().add(new THREE.Vector3(0.3, 0.3, 0))); if (this.activeComp.wake) this.activeComp.wake.resetT = 0; }
       else if (tool.type === 'syringeGold') { P.heal(15); if (P.arrest) { P.arrest = false; this.stopFlatline(); this.award(200, 'JUMP STARTED!', pos); } else this.award(60, 'ADRENALINE!', pos); P.stress = 1; }
     });
@@ -860,7 +860,7 @@ export class Level {
     else if (c.type === 'arrest') { P.arrest = true; ui && ui.alert('CARDIAC ARREST! Grab the DEFIBRILLATOR & zap the chest', 'warn'); this.renderer.flash(0xff2a2a, 0.35, 2); }
     else if (c.type === 'blackout') { this.activeComp.blackout = { t: c.dur || 8 }; ui && ui.alert('POWER OUTAGE!', 'warn'); }
     else if (c.type === 'hiccup') { this.activeComp.hiccup = { t: c.dur || 14, n: 0.5 }; ui && ui.alert('PATIENT HAS THE HICCUPS', 'warn'); }
-    else if (c.type === 'bleed') { for (let i = 0; i < (c.n || 3); i++) P.addWound(new THREE.Vector3(rand(-2.5, 2.5), TOP + 0.02, rand(-1.8, 1.8)), 0.5, Infinity, 'burst'); ui && ui.alert('BURST VESSELS! Staple the bleeding', 'warn'); }
+    else if (c.type === 'bleed') { for (let i = 0; i < (c.n || 3); i++) P.addWound(new THREE.Vector3(rand(-2.5, 2.5), TOP + 0.02, rand(-1.8, 1.8)), 0.5, Infinity, 'burst'); ui && ui.alert('LEAKS! Patch them with the STAPLE GUN', 'warn'); }
     this.cam.shake(0.25);
   }
 

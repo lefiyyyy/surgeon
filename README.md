@@ -37,7 +37,7 @@ Phones and tablets play in landscape and use direct touch. In portrait a rotate 
 |---|---|---|
 | Move hand | Mouse (pointer-locked to the game; Esc releases) | Touch and drag: the hand follows your finger |
 | Grab / hold / throw | Hold **Left click**, flick & release to throw | Touch the object, lift your finger to let go (flick to throw) |
-| Press down (cut, inject, place) | Hold **Right click** / **Shift** / **S** / **↓** | Automatic: held tools touch down on the body |
+| Push the hand down (optional; held tools already touch the body) | Hold **Right click** / **Shift** / **S** / **↓** | Automatic |
 | Raise hand | **Mouse wheel** / **W** / **↑** | Automatic |
 | Use tool (saw, hammer, drill, laser, stapler, defib) | **Space** / **F** | Automatic over a target (USE button as override) |
 | Rotate wrist | **Q / E** / **← →** | Automatic |
@@ -51,25 +51,25 @@ Phones and tablets play in landscape and use direct touch. In portrait a rotate 
   - **Emergency Room:** What's In There?, Mind Over Matter (brain), Eye Spy, Gut Feeling
   - **Night Shift:** Bug Hunt (alien), Turn It Off & On (robot), Heartbreak Hotel, The Chief's Exam
 - **Original patients with portraits:** Gary Gutsworth, "Big" Tony Two-Hearts, Grandma Gloria, Professor Noggin, Zorp of Glorp-7, Unit B-0B and more. Each patient's head, hair and face are generated from their traits.
-- **11 tools:** scalpel, needle & thread, bone saw, hammer, drill, three syringes (blood booster, snooze juice, adrenaline), staple gun, defibrillator, and an unlockable laser scalpel.
+- **11 tools:** scalpel, needle & thread, bone saw, hammer, drill, three syringes (booster shot, snooze juice, adrenaline), staple gun, defibrillator, and an unlockable laser scalpel.
 - **Closing up:** every operation after the tutorial ends the way real surgery does.
-  - Fresh bleeders open up and must be stapled.
+  - Fresh leaks open up and must be patched with the staple gun.
   - The opening is then sewn shut with the Needle & Thread by following the yellow stitch dots. The robot's plate is screwed back on with the drill.
-  - The open incision keeps bleeding until it's sewn.
-- **Every new task is taught:** the first times something new comes up, a NEW TASK banner and a guide arrow explain it. This covers ribs, skull, plate, stones, junk, worms, eyes, bleeding, sewing, low blood, a waking patient and cardiac arrest.
+  - The open incision keeps draining vitals until it's sewn.
+- **Every new task is taught:** the first times something new comes up, a NEW TASK banner and a guide arrow explain it. This covers ribs, skull, plate, stones, junk, worms, eyes, leaks, sewing, low blood, a waking patient and cardiac arrest.
 - **Never stuck:** a tool, a new organ or a prop that falls on the floor or lands out of reach comes back to its place within about 2 seconds. The run only ends when the patient dies.
 - **Surgery systems:**
   - Skin flaps cut along a dotted line, or ripped off by hand (faster, messier).
   - Breakable ribs that can be hammered, sawed or punched out.
-  - Stretchy vessels that snap and bleed.
-  - Blood and wounds you can staple shut.
-  - Live vitals: EKG, flatline, a missing heart bleeds faster.
+  - Stretchy vessels that snap (with a cartoon puff).
+  - Leaks you can staple shut (shown as pulsing rings).
+  - Live vitals: EKG, flatline, a missing heart drains vitals faster.
   - Organ damage, plus bin and floor penalties.
 - **Complications:** the patient wakes up mid-surgery, cardiac arrest (defibrillate!), power outages, hiccups, burst vessels.
 - **Look:**
   - Physically based materials with environment reflections: wet glossy organs, steel tools, latex gloves.
   - Surgical drapes with an operating window and iodine-stained skin.
-  - Fat and flesh layers in the cavity, plus a blood pool that rises as the patient bleeds.
+  - Fat and tissue layers in the cavity.
   - Anatomical organ detail: coronary arteries, aorta, bronchi, ureters, gallbladder.
   - Operating-room equipment: anesthesia machine with breathing bellows, crash cart, X-ray light box, real-time wall clock.
 - **Juice:**
@@ -91,7 +91,6 @@ Phones and tablets play in landscape and use direct touch. In portrait a rotate 
   - Mouse speed.
   - Hand chaos: Precise / Normal / Butterfingers (+25% score).
   - Graphics quality, including auto.
-  - Blood style: Red / Ketchup / Slime / Confetti.
   - Screen shake and guide arrows on/off.
 
 ## CrazyGames requirements: what was implemented
@@ -119,7 +118,7 @@ Requirements below are from docs.crazygames.com (technical, gameplay, ads and qu
 - [x] Readable at 800×450 up to 1920×1080. The UI scales with the viewport.
 - [x] English throughout.
 - [x] No custom fullscreen button, no external links, no cross-promotion, no login wall.
-- [x] PEGI 12-friendly: cartoon organs with faces, comedy tone, optional Ketchup, Slime or Confetti blood.
+- [x] No blood or gore: cartoon organs with faces, comedy tone. Hits and snaps make white cartoon puffs, leaks show as pulsing yellow rings, and the cavity is soft pink tissue.
 
 **Ads (Basic Launch: ads disabled)**
 - [x] Only **midgame** ads, requested at natural breaks: "Next Patient" or "Replay" from the report card. Never on navigation buttons.

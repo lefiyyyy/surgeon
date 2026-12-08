@@ -14,11 +14,11 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 const TIPS = [
   'Hold RIGHT CLICK (or SHIFT) to press tools down. Gentle! Like icing a cake. A very wet cake.',
-  'Blood running low? Stab them with a red Blood Booster. Any limb works. Mostly.',
+  'Vitals running low? Poke them with a red Booster Shot. Any limb works. Mostly.',
   'Ribs in the way? Hammer them, saw them, or punch them if you hate your knuckles.',
   'Toss old organs in the bin from far away. The interns in the gallery LOVE a trick shot.',
-  'The Staple Gun stops bleeding spots. Point, SPACE, done. Like a very angry office.',
-  'An empty chest bleeds fast. Swap organs quickly — hearts don\'t wait.',
+  'The Staple Gun patches leaks. Point, SPACE, done. Like a very angry office.',
+  'An empty chest drains vitals fast. Swap organs quickly — hearts don\'t wait.',
   'Please do not leave tools inside the patient. We have had... complaints.',
   'Scroll the mouse wheel to lift or lower your hand. W lifts it too.',
   'Q and E rotate your wrist. Useful for aiming saws. Allegedly.',
@@ -251,7 +251,7 @@ export class UI {
       if (o.t === 'parasites') objs.push(`Evict ${o.count} space worms`);
     }
     // every operation after the tutorial ends with closing up
-    if (!def.tutorial && def.close !== false) objs.push((def.lids || []).includes('plate') ? 'Stop the oil leaks, screw the plate back on' : (def.lids || []).length ? 'Stop the bleeding, sew the patient shut' : 'Stop the bleeding');
+    if (!def.tutorial && def.close !== false) objs.push((def.lids || []).includes('plate') ? 'Patch the oil leaks, screw the plate back on' : (def.lids || []).length ? 'Patch the leaks, sew the patient shut' : 'Patch the leaks');
     const mods = Object.keys(def.modifiers || {}).filter((m) => MODIFIERS[m]);
     const tip = choice(TIPS);
     const el = h(`<div class="screen brief-screen"><div class="halftone"></div>
@@ -293,7 +293,7 @@ export class UI {
       <div class="monitor"><canvas width="300" height="70"></canvas>
         <div class="vit"><span>♥ <b class="bpm">--</b></span><span class="bl"><b class="blood">100</b>%</span></div>
         <div class="bloodbar"><i class="bb" style="width:100%"></i></div>
-        <div class="row2"><span class="lbl">BLOOD</span><span class="clock">0:00</span></div>
+        <div class="row2"><span class="lbl">VITALS</span><span class="clock">0:00</span></div>
         <div class="wakebar"><span>WAKEFULNESS</span><div class="bloodbar"><i class="wk" style="width:0%"></i></div></div>
       </div>
       <div class="scorebox"><div class="sc">0</div><div class="combo"></div><div class="rushT"></div></div>
@@ -318,7 +318,7 @@ export class UI {
       mon: $('.monitor', el), ekg: $('canvas', el), sc: $('.sc', el), combo: $('.combo', el), hint: $('.hint', el), tut: $('.tut', el), vign: $('.vign', el), wake: $('.wakebar', el), wk: $('.wk', el), rushT: $('.rushT', el), lbl: $('.lbl', el),
     };
     this.hud.title.textContent = level.rush ? `ER Rush · Patient ${level.rush.patients + 1}` : level.def.title;
-    this.hud.lbl.textContent = level.patient.kind === 'robot' ? 'OIL' : level.patient.kind === 'alien' ? 'GOO' : 'BLOOD';
+    this.hud.lbl.textContent = level.patient.kind === 'robot' ? 'OIL' : level.patient.kind === 'alien' ? 'GOO' : 'VITALS';
     this.hudCache = {};
     if (tut) this.tutorialStep(tut);
   }
@@ -359,7 +359,7 @@ export class UI {
     if (objKey !== this.hudCache.obj) {
       this.hudCache.obj = objKey;
       H.objlist.innerHTML = level.objectives.map((o) => `<div class="obj ${o.done ? 'done' : ''}"><span>${esc(o.text)}</span>${o.count ? `<span class="p">${o.prog || 0}/${o.count}</span>` : ''}</div>`).join('') +
-        (level.rush ? '' : `<div class="obj bonus"><span>★ Keep blood above 50%</span></div><div class="obj bonus"><span>★ Finish under ${formatTime(level.def.par)}</span></div>`);
+        (level.rush ? '' : `<div class="obj bonus"><span>★ Keep vitals above 50%</span></div><div class="obj bonus"><span>★ Finish under ${formatTime(level.def.par)}</span></div>`);
     }
     H.timer.textContent = (Input.touchMode ? `${level.objectives.filter((o) => o.done).length}/${level.objectives.length} · ` : '') + (level.rush ? '' : formatTime(level.elapsed));
     const bpm = Math.round(P.bpm), bl = Math.max(0, Math.round(P.blood));
@@ -402,16 +402,16 @@ export class UI {
     if (tool) {
       const nm = TOOL_NAMES[tool.type];
       const m = {
-        scalpel: `${nm}: hold ${down} to press down & slice the dotted line / veins`,
+        scalpel: `${nm}: keep holding ${K.LMB} and drag the blade along the dotted line`,
         laser: `${nm}: hold ${sp} to fire the beam`,
         saw: `${nm}: hold ${sp} to spin · touch ribs or skull line`,
         hammer: `${nm}: ${sp} to swing at ribs`,
         drill: `${nm}: hold ${sp} on a screw`,
         suture: `${nm}: slide it over the yellow dots to sew`,
-        syringe: tool.empty ? 'Empty! Bin it.' : `${nm}: press ${down} into the patient to inject`,
-        syringeBlue: tool.empty ? 'Empty! Bin it.' : `${nm}: press ${down} into the patient`,
-        syringeGold: tool.empty ? 'Empty! Bin it.' : `${nm}: press ${down} into the patient`,
-        stapler: `${nm}: ${sp} on a bleeding spot`,
+        syringe: tool.empty ? 'Empty! Bin it.' : `${nm}: touch the patient with the needle to inject`,
+        syringeBlue: tool.empty ? 'Empty! Bin it.' : `${nm}: touch the patient with the needle`,
+        syringeGold: tool.empty ? 'Empty! Bin it.' : `${nm}: touch the patient with the needle`,
+        stapler: `${nm}: ${sp} on a pulsing leak`,
         defib: `${nm}: ${sp} on the chest to shock`,
       };
       return `${m[tool.type] || nm} · ${keyHTML('KeyQ')}${keyHTML('KeyE')} rotate · release ${K.LMB} to drop`;
@@ -425,7 +425,7 @@ export class UI {
     if (hand.anchor) return 'Keep dragging to rip it! Lift your finger to stop';
     if (tool) {
       const nm = TOOL_NAMES[tool.type];
-      const m = { scalpel: 'slide the blade along the dotted line', laser: 'point it at the line or the ribs, it fires by itself', saw: 'move it over the ribs, it saws by itself', hammer: 'hold it over a rib, it swings by itself', drill: 'hold it over a screw, it drills by itself', stapler: 'move it over a bleeding spot, it staples by itself', defib: 'cardiac arrest? touch the chest, it zaps by itself', suture: 'slide it over the yellow dots to sew' };
+      const m = { scalpel: 'slide the blade along the dotted line', laser: 'point it at the line or the ribs, it fires by itself', saw: 'move it over the ribs, it saws by itself', hammer: 'hold it over a rib, it swings by itself', drill: 'hold it over a screw, it drills by itself', stapler: 'move it over a pulsing leak, it staples by itself', defib: 'cardiac arrest? touch the chest, it zaps by itself', suture: 'slide it over the yellow dots to sew' };
       const syr = tool.empty ? 'Empty! Drop it in the bin.' : 'touch the patient to inject';
       return `${nm}: ${tool.type.startsWith('syringe') ? syr : m[tool.type] || ''} · lift finger to put down`;
     }
@@ -506,7 +506,7 @@ export class UI {
     } else if (ok) {
       lines.push(['Procedure fee', res.base]);
       lines.push([`Time bonus (${formatTime(res.time)})`, res.timeBonus]);
-      lines.push([`Blood bonus (${Math.round(res.blood)}%)`, res.bloodBonus]);
+      lines.push([`Vitals bonus (${Math.round(res.blood)}%)`, res.bloodBonus]);
       lines.push([`Style points (best combo x${res.bestCombo})`, res.style]);
       if (res.penalty) lines.push(['Malpractice', -res.penalty]);
       for (const m of res.malpractice.slice(0, 4)) lines.push([`· ${m.reason}`, -m.points, 'small']);
@@ -619,7 +619,6 @@ export class UI {
       <div class="setrow"><label>Mouse speed</label><input type="range" min="0.4" max="2.2" step="0.1" value="${S.sens}" data-r="sens"></div>
       <div class="setrow"><label>Hand chaos</label>${seg('chaos', [[0, 'Precise'], [1, 'Normal'], [2, 'Butterfingers (+25%)']])}</div>
       <div class="setrow"><label>Graphics</label>${seg('quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']])}</div>
-      <div class="setrow"><label>Blood style</label>${seg('blood', [['red', 'Red'], ['ketchup', 'Ketchup'], ['slime', 'Slime'], ['confetti', 'Confetti']])}</div>
       <div class="setrow"><label>Screen shake</label>${seg('shake', [[true, 'On'], [false, 'Off']])}</div>
       <div class="setrow"><label>Guide arrows</label>${seg('hints', [[true, 'On'], [false, 'Off']])}</div>
       <div class="btns row" style="margin-top:.8em"><button class="btn mint" data-a="close">Done</button>${fromPause ? '' : '<button class="btn paper small" data-a="reset">Reset progress</button>'}</div>

@@ -23,7 +23,7 @@ What to upload and what to paste into the form.
 
 **Description:**
 
-Butterfingers M.D. is a wobbly, physics-driven surgery comedy. You control one gloved hand: slice along the dotted line, smash ribs, yank out sick organs, toss them into the bin and drop a fresh one in before the patient runs out of blood. Then close up like a real surgeon: staple every bleeding spot and stitch the patient shut.
+Butterfingers M.D. is a wobbly, physics-driven surgery comedy. You control one gloved hand: slice along the dotted line, smash ribs, yank out sick organs, toss them into the bin and drop a fresh one in before the patient's vitals run out. Then close up like a real surgeon: patch every leak with the staple gun and stitch the patient shut.
 
 Features:
 - 12 hand-made operations across 3 wards: heart and lung swaps, kidney stones, a brain transplant, an alien full of space worms and a robot that needs a new core
@@ -32,14 +32,14 @@ Features:
 - Every new task is taught the first time it shows up
 - ER Rush endless mode and a Daily Challenge with new modifiers every day
 - Earn coins and XP, climb 10 ranks, unlock gloves, upgrades and operating rooms, and collect 26 achievements
-- Cartoon style with optional Ketchup, Slime or Confetti blood
+- Bright cartoon style with no blood: bumps make cartoon puffs and leaks show as pulsing rings
 - Plays on desktop, and on phones and tablets in landscape
 
 **Controls:**
 
 Mouse: move the hand
-Left mouse button (hold): grab and hold; release to drop, flick to throw
-Right mouse button / Shift / S: press down (cut, inject, place)
+Left mouse button (hold): grab and hold; keep holding while you cut, stitch or use a tool; release to drop, flick to throw
+Right mouse button / Shift / S: push the hand down a little (optional)
 Mouse wheel / W: raise the hand
 Space / F: use the tool in your hand (hammer, saw, drill, stapler, defibrillator, laser)
 Q / E: rotate the wrist

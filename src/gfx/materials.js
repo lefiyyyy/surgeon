@@ -119,7 +119,7 @@ export function noiseTexture(size = 256, base = '#ffffff', spots = 400, dark = 0
 
 export function fleshTexture(size = 256, base = '#c94f5c') {
   const c = noiseTexture(size, base, 300, 0.15, 0.1), g = c.getContext('2d');
-  g.strokeStyle = 'rgba(120,20,40,0.35)'; g.lineWidth = 2;
+  g.strokeStyle = 'rgba(190,90,120,0.22)'; g.lineWidth = 2; // soft cartoon tissue lines (no blood-red streaks)
   for (let i = 0; i < 14; i++) {
     g.beginPath(); let x = rnd(0, size), y = rnd(0, size); g.moveTo(x, y);
     for (let k = 0; k < 6; k++) { x += rnd(-40, 40); y += rnd(-40, 40); g.lineTo(x, y); }

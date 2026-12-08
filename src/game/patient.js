@@ -327,7 +327,7 @@ export class Patient {
       ? { skin: 0xaab6bf, blood: 0x2b2b33, bloodName: 'OIL', flesh: '#3a414c', vessel: [0xff5d5d, 0x3a86ff, 0xffcc4d] }
       : this.kind === 'alien'
         ? { skin: 0x8fd16a, blood: 0x9a4dff, bloodName: 'GOO', flesh: '#5b3a7a', vessel: [0x9a4dff, 0x5fe0b7] }
-        : { skin: this.traits.skin ?? 0xf2c29b, blood: 0xd7263d, bloodName: 'BLD', flesh: '#c94f5c', vessel: [0xd94a6a, 0x6a7fd8] };
+        : { skin: this.traits.skin ?? 0xf2c29b, blood: 0xd7263d, bloodName: 'VIT', flesh: '#ee9aa6', vessel: [0xd94a6a, 0x6a7fd8] };
     this.build();
   }
 
@@ -941,7 +941,7 @@ export class Patient {
       w.life -= dt;
       w.dripT -= dt;
       if (w.dripT <= 0) {
-        w.dripT = clamp(0.5 / (w.rate * 3 + 0.01), 0.06, 0.8);
+        w.dripT = 0.6;
         this.level.fx.drip(w.pos, this.colors.blood, w.rate);
       }
     }
@@ -952,7 +952,7 @@ export class Patient {
     if (this.pools) for (const [k, pool] of Object.entries(this.pools)) {
       const lid = k === 'chest' ? (this.lids.chest || this.lids.plate) : this.lids.belly;
       const open = !lid || lid.state !== 'closed';
-      pool.visible = open && this.kind !== 'robot' ? true : open;
+      pool.visible = false; void open; // no blood pools
       const lost = Math.max(0, 100 - this.blood) / 100;
       const target = FLOOR + 0.05 + lost * 0.95 + Math.sin(t * 2 + (k === 'chest' ? 0 : 1)) * 0.004;
       pool.position.y += (target - pool.position.y) * Math.min(1, dt * 1.5);

@@ -142,13 +142,13 @@ export const MODIFIERS = {
   night: { name: 'Lights Out', desc: 'Dim lights and long shadows.', icon: '🔦' },
   bouncy: { name: 'Bouncy Organs', desc: 'Organs bounce like rubber balls.', icon: '🏀' },
   bigHands: { name: 'Oven Mitts', desc: 'Your hands are enormous.', icon: '🧤' },
-  bloody: { name: 'Leaky Patient', desc: 'Bleeds 50% faster.', icon: '🩸' },
+  bloody: { name: 'Leaky Patient', desc: 'Vitals drain 50% faster.', icon: '💧' },
   mirror: { name: 'Mirror Mode', desc: 'Left is right. Right is wrong.', icon: '🪞' },
   fastTools: { name: 'Turbo Tools', desc: 'Saws and drills cut faster.', icon: '⚡' },
 };
 
 const FIRST = ['Barry', 'Penny', 'Hank', 'Lola', 'Kirk', 'Gus', 'Rita', 'Ollie', 'Stan', 'Mabel', 'Vic', 'Doris', 'Ned', 'Tilly', 'Rex', 'Wanda', 'Bert', 'Ginny'];
-const LAST = ['Bloodworth', 'Pancreasi', 'Heartley', 'Lungren', 'Kidneyson', 'Gallagher', 'Ribbons', 'Organza', 'Stitchley', 'Marrow', 'Veinberg', 'Duodenum', 'Spleenwood', 'Tummyton', 'Clotz', 'Ventricle'];
+const LAST = ['Bloomworth', 'Pancreasi', 'Heartley', 'Lungren', 'Kidneyson', 'Gallagher', 'Ribbons', 'Organza', 'Stitchley', 'Marrow', 'Veinberg', 'Duodenum', 'Spleenwood', 'Tummyton', 'Clotz', 'Ventricle'];
 const SKINS = [0xf2c29b, 0xe0a47a, 0xc68650, 0x8d5a3b, 0x5e3b28, 0xf5d0b5];
 const HAIRS = ['bowl', 'none', 'mohawk', 'curly', 'bun', 'swoop'];
 const HAIRC = [0x2a1a10, 0x6b3a1f, 0xd8a040, 0xb3322a, 0xe8e8f0, 0x1a1008, 0x5f3fd8];
@@ -179,7 +179,7 @@ export function rushPatient(n, rng = Math.random) {
   if (pickT === 'foreign') return { ...base, proc: 'Junk Removal', foreign: shuffle(['duck', 'keys', 'dice', 'car', 'donut', 'clock'], rng).slice(0, 3), objectives: [{ t: 'foreign', count: 3 }] };
   if (pickT === 'stones') return { ...base, proc: 'Stone Picking', stones: 3, objectives: [{ t: 'stones', count: 3 }] };
   if (pickT === 'worms') return { ...base, proc: 'Worm Eviction', patient: { ...p, name: `${p.name.split(' ')[0]} of Glorp`, kind: 'alien', traits: { voice: 260, noBrows: true } }, parasites: 3, objectives: [{ t: 'parasites', count: 3 }] };
-  return { ...base, proc: 'Booster Shot', objectives: [{ t: 'inject', kind2: 'syringe', count: 1, text: 'Inject a Blood Booster' }], startBlood: 45 };
+  return { ...base, proc: 'Booster Shot', objectives: [{ t: 'inject', kind2: 'syringe', count: 1, text: 'Inject a Booster Shot' }], startBlood: 45 };
 }
 
 export function rushLevelDef() {

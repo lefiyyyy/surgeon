@@ -79,14 +79,18 @@ export class FX {
     const c = this.bloodColor(color);
     this.dropData.push({ p: pos.clone(), v: vel.clone(), c, s: size * rand(0.7, 1.3), life: 3 });
   }
+  // No blood in this game: hits and snaps are a cartoon "poof" (white stars + a ring)
   spurt(pos, color, n = 14, power = 1) {
-    for (let i = 0; i < n; i++) this.drop(pos.clone().add(new THREE.Vector3(rand(-0.1, 0.1), 0.05, rand(-0.1, 0.1))), new THREE.Vector3(rand(-2.5, 2.5) * power, rand(3, 7) * power, rand(-2.5, 2.5) * power), color, rand(0.8, 1.6));
+    const k = Math.max(2, Math.min(10, Math.round(n / 3)));
+    this.ring(pos.clone().add(new THREE.Vector3(0, 0.1, 0)), 0xffffff, 0.5 + Math.min(1, n / 25) * 0.5);
+    for (let i = 0; i < k; i++) this.sprite(pos.clone().add(new THREE.Vector3(rand(-0.2, 0.2), 0.1, rand(-0.2, 0.2))), { idx: 2, color: 0xffffff, v: new THREE.Vector3(rand(-2, 2) * power, rand(2, 4.5) * power, rand(-2, 2) * power), g: 9, size: rand(0.2, 0.36), life: rand(0.35, 0.6), spin: rand(-6, 6), drag: 1.2 });
   }
+  // an open wound / leak: a pulsing warning ring so you can find it (no drips)
   drip(pos, color, rate) {
-    const n = rate > 0.6 ? 2 : 1;
-    for (let i = 0; i < n; i++) this.drop(pos.clone().add(new THREE.Vector3(rand(-0.15, 0.15), 0.05, rand(-0.15, 0.15))), new THREE.Vector3(rand(-0.8, 0.8), rand(1, 3) * (0.5 + rate), rand(-0.8, 0.8)), color, rand(0.6, 1.1));
+    this.sprite(pos.clone().add(new THREE.Vector3(0, 0.08, 0)), { idx: 7, color: 0xffc23d, size: 0.15, grow: 1.6, life: 0.55, alpha: 0.95, rot: 0 });
   }
   splatAt(x, y, z, color, size = 1) {
+    return; // no splat decals
     const i = this.decalI % this.maxDecals; this.decalI++;
     this.decalCount = Math.min(this.maxDecals, this.decalCount + 1);
     const s = size * rand(0.35, 0.8);
